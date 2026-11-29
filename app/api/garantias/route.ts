@@ -85,12 +85,25 @@ export async function POST(req:NextRequest){
   if(!vigencia(t))return error("Tu matrícula no se encuentra vigente. Comunicate con RENACLI.",403)
   return setCookie(json({tecnico:ficha(t),certificados:body.soloSesion===true?[]:await historia(t)}),tokenSesion(t.id,t.numero_matricula),7200)
  }
- if(accion==="anular"){
-  if(!admin(req))return error("Acceso no autorizado",403)
+ if(accion==="anular"||accion==="eliminar_pendiente"){
   if(!esToken(body.token))return error("Certificado inválido")
-  const {data,error:e}=await db().from(TABLE).update({estado:"anulada"}).eq("token",body.token).neq("estado","anulada").select("id").maybeSingle()
+  const administrador=admin(req)
+  const t=administrador?null:await tecnicoSesion(req)
+  if(!administrador&&!t)return error("La matrícula no está vigente o la sesión terminó. Volvé a ingresar.",403)
+  const eliminar=accion==="eliminar_pendiente"
+  const motivo=eliminar?"Formulario sin utilizar":texto(body.motivo,80)||(administrador?"Anulación administrativa":"")
+  const detalle=texto(body.detalle,500)
+  const motivos=["Intervención de terceros no autorizados","Error de emisión","Otro motivo justificado","Anulación administrativa","Formulario sin utilizar"]
+  if(!motivos.includes(motivo)||(!administrador&&motivo==="Anulación administrativa")||(!eliminar&&motivo==="Formulario sin utilizar"))return error("Seleccioná un motivo de anulación")
+  if(!eliminar&&!detalle&&!administrador)return error("Describí el motivo y los hechos comprobados")
+  let consulta=db().from(TABLE).update({estado:"anulada",motivo_anulacion:motivo,detalle_anulacion:detalle||null,anulado_en:new Date().toISOString(),anulado_por:administrador?"administracion":"tecnico"}).eq("token",body.token)
+  if(!administrador)consulta=consulta.eq("matriculado_id",t!.id).eq("matricula",t!.numero_matricula)
+  if(eliminar)consulta=consulta.eq("estado","pendiente")
+  else if(administrador)consulta=consulta.neq("estado","anulada")
+  else consulta=consulta.eq("estado","registrada").gte("vence",hoy())
+  const {data,error:e}=await consulta.select("id").maybeSingle()
   if(e)throw e
-  if(!data)return error("Certificado no encontrado o ya anulado",404)
+  if(!data)return error("Certificado no encontrado, no autorizado o ya no disponible para esta acción",404)
   return json({ok:true})
  }
  const t=await tecnicoSesion(req)

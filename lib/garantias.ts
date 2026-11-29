@@ -7,7 +7,7 @@ import { NextRequest } from "next/server"
 export const TABLE = "garantias_instalacion"
 export const COOKIE = "renacli_garantias_session"
 export const SITE = "https://www.renacli.com.ar"
-export const META = "id,codigo,token,matriculado_id,matricula,tecnico,modalidad,estado,datos,fecha_instalacion,vence,creado_en,registrado_en"
+export const META = "id,codigo,token,matriculado_id,matricula,tecnico,modalidad,estado,datos,fecha_instalacion,vence,creado_en,registrado_en,motivo_anulacion,detalle_anulacion,anulado_en,anulado_por"
 export const campos = [
  ["cliente","Nombre y apellido del cliente",100],["domicilio","Domicilio de instalación",120],["localidad","Localidad / provincia",70],["contacto","Contacto del cliente (opcional)",60],
  ["marca","Marca",50],["modelo","Modelo",70],["serieInterior","Serie unidad interior",60],["serieExterior","Serie unidad exterior",60],
@@ -117,6 +117,8 @@ export async function certificadoPdf(r:any, firmaT?:string,firmaC?:string) {
  text("Cubre defectos atribuibles al servicio de instalación. Responsable: técnico identificado.",30,163,8)
  text("No sustituye ni limita la garantía del fabricante ni los derechos legales del consumidor.",30,151,8)
  text("Reclamos: contactar al técnico por el teléfono consignado. El cliente presta conformidad.",30,139,8)
+ text("La intervención de terceros no autorizados puede excluir daños atribuibles a esa intervención.",30,127,8)
+ text("No extingue derechos legales ni la responsabilidad por defectos propios de la instalación original.",30,115,8)
  async function firma(s:string|undefined,x:number){if(!s)return;const im=await pdf.embedPng(Buffer.from(s.split(",")[1],"base64"));const f=Math.min(232/im.width,43/im.height);p.drawImage(im,{x:x+(240-im.width*f)/2,y:67,width:im.width*f,height:im.height*f})}
  await firma(firmaT,30);await firma(firmaC,305)
  for(const x of [30,305])p.drawLine({start:{x,y:64},end:{x:x+260,y:64},thickness:.7,color:gray})
