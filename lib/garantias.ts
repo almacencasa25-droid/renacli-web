@@ -114,11 +114,12 @@ export async function certificadoPdf(r:any, firmaT?:string,firmaC?:string) {
  for(let i=0;i<3;i++){let line=rest;while(line.length&&font.widthOfTextAtSize(line,8)>535)line=line.slice(0,-1);if(line.length<rest.length&&line.lastIndexOf(" ")>20)line=line.slice(0,line.lastIndexOf(" "));if(!manual)text(line,30,250-i*12,8);p.drawLine({start:{x:30,y:247-i*12},end:{x:565,y:247-i*12},thickness:.5,color:gray});rest=rest.slice(line.length).trim()}
  bar("04  GARANTÍA DE INSTALACIÓN - 12 MESES",204)
  field("Fecha de instalación",fecha(r.fecha_instalacion),30,188,165);field("Finalización de garantía",fecha(r.vence),211,188,165);fixed("Plazo","12 meses",392,188,173)
- text("Cubre defectos atribuibles al servicio de instalación. Responsable: técnico identificado.",30,163,8)
- text("No sustituye ni limita la garantía del fabricante ni los derechos legales del consumidor.",30,151,8)
- text("Reclamos: contactar al técnico por el teléfono consignado. El cliente presta conformidad.",30,139,8)
- text("La intervención de terceros no autorizados puede excluir daños atribuibles a esa intervención.",30,127,8)
- text("No extingue derechos legales ni la responsabilidad por defectos propios de la instalación original.",30,115,8)
+ p.drawRectangle({x:28,y:114,width:539,height:55,color:rgb(1,.97,.91),borderColor:rgb(.72,.36,.09),borderWidth:.8})
+ text("IMPORTANTE - AL FIRMAR, EL CLIENTE DECLARA CONOCER ESTAS CONDICIONES",34,159,8.5,true,rgb(.52,.22,.05),525)
+ text("Ante una falla o reclamo, comunicarse primero con el técnico responsable indicado en este certificado.",34,149,8,false,ink,525)
+ text("No permitir reparaciones, modificaciones ni manipulaciones por terceros sin consultar al técnico.",34,139,8,false,ink,525)
+ text("El certificado podrá anularse por intervención no autorizada, respecto de daños atribuibles a ella.",34,129,8,true,ink,525)
+ text("Se mantienen los derechos legales, la garantía del fabricante y la cobertura por defectos de instalación.",34,119,8,false,ink,525)
  async function firma(s:string|undefined,x:number){if(!s)return;const im=await pdf.embedPng(Buffer.from(s.split(",")[1],"base64"));const f=Math.min(232/im.width,43/im.height);p.drawImage(im,{x:x+(240-im.width*f)/2,y:67,width:im.width*f,height:im.height*f})}
  await firma(firmaT,30);await firma(firmaC,305)
  for(const x of [30,305])p.drawLine({start:{x,y:64},end:{x:x+260,y:64},thickness:.7,color:gray})
