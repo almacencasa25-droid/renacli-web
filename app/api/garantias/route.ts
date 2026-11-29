@@ -87,7 +87,10 @@ export async function POST(req:NextRequest){
    if(!fechaValida(body.fechaInstalacion))return error("Ingresá una fecha de instalación válida, no posterior a hoy")
    instalacion=body.fechaInstalacion
    for(const [k,,max] of campos)datos[k]=texto(body.datos?.[k],max)
-   for(const k of ["cliente","domicilio","marca","modelo","tipo","capacidad"])if(!datos[k])return error("Completá los campos obligatorios del cliente y del equipo")
+   for(const k of ["cliente","domicilio","marca","modelo","tipo","tecnologia","capacidad","preinstalacion","diametroLiquido","diametroSuccion","compatibilidad"])if(!datos[k])return error("Completá los campos obligatorios del cliente, equipo e instalación")
+   if(!/^\d+$/.test(datos.capacidad)||Number(datos.capacidad)<=0||!Number.isSafeInteger(Number(datos.capacidad)))return error("Ingresá la capacidad en frigorías/h como un número entero positivo")
+   if(!["Inverter","ON/OFF"].includes(datos.tecnologia)||!["Sí","No"].includes(datos.preinstalacion)||!["Sí","No","No verificado"].includes(datos.compatibilidad))return error("Seleccioná la tecnología, el tipo de instalación y la compatibilidad de diámetros")
+   if(["No","No verificado"].includes(datos.compatibilidad)&&!datos.observaciones)return error("Aclarar en observaciones los diámetros que no coinciden con el fabricante o no pudieron verificarse")
    if(!datos.serieInterior&&!datos.serieExterior)return error("Ingresá al menos un número de serie del equipo")
    if(!Array.isArray(body.datos?.controles)||body.datos.controles.length!==controles.length||!body.datos.controles.every((v:unknown)=>["Sí","No","N/A"].includes(String(v))))return error("Completá todos los controles técnicos")
    datos.controles=body.datos.controles

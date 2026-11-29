@@ -11,10 +11,10 @@ export const META = "id,codigo,token,matriculado_id,matricula,tecnico,modalidad,
 export const campos = [
  ["cliente","Nombre y apellido del cliente",100],["domicilio","Domicilio de instalación",120],["localidad","Localidad / provincia",70],["contacto","Contacto del cliente (opcional)",60],
  ["marca","Marca",50],["modelo","Modelo",70],["serieInterior","Serie unidad interior",60],["serieExterior","Serie unidad exterior",60],
- ["tipo","Tipo de equipo / tecnología",50],["capacidad","Capacidad y unidad",35],["refrigerante","Refrigerante",25],["longitud","Longitud cañerías (m)",20],
- ["diametros","Diámetros de cañerías",30],["desnivel","Desnivel (m)",20],["nitrogeno","Hermeticidad (PSI / tiempo)",40],["vacio","Vacío (micrones / tiempo)",40],
- ["estabilidad","Estabilidad del vacío",35],["adicional","Carga adicional (g)",25],["tension","Tensión (V)",20],["consumo","Consumo (A)",20],
- ["retorno","Temperatura retorno (°C)",20],["impulsion","Temperatura impulsión (°C)",20],["presion","Presión de trabajo (PSI / modo)",40],
+ ["tipo","Tipo de equipo",50],["tecnologia","Tecnología",20],["capacidad","Capacidad (frigorías/h)",35],["refrigerante","Refrigerante",25],
+ ["preinstalacion","Preinstalación (Sí / No)",10],["diametroLiquido","Diám. líquido / expansión (pulg.)",30],["diametroSuccion","Diám. succión / gas (pulg.)",30],["compatibilidad","Conformes (Sí / No / No verif.)",20],["longitud","Longitud cañerías (m)",20],["nitrogeno","Hermeticidad (PSI / tiempo)",40],["vacio","Vacío (micrones / tiempo)",40],
+ ["estabilidad","Estab. vacío (inic./final micrones y min)",80],["adicional","Carga adicional (g)",25],["tension","Tensión (V)",20],["consumo","Consumo (A)",20],
+ ["retorno","Temp. aire entrada (°C)",20],["impulsion","Temp. aire salida (°C)",20],["presion","Presión de trabajo (PSI / modo)",40],
  ["observaciones","Observaciones / condiciones de instalación",300]
 ] as const
 export const controles = ["Alimentación eléctrica y protección", "Hermeticidad / ausencia de fugas", "Vacío según fabricante", "Aislación de cañerías", "Nivelación / fijación", "Drenaje de condensado", "Prueba de funcionamiento"]
@@ -100,14 +100,15 @@ export async function certificadoPdf(r:any, firmaT?:string,firmaC?:string) {
  const fs=campos.slice(0,12)
  fs.forEach(([k,l],i)=>field(l,d[k],30+(i%2)*275,614-Math.floor(i/2)*26,260))
  bar("03  MEDICIONES Y CONTROLES DE INSTALACIÓN",450)
- campos.slice(12,23).forEach(([k,l],i)=>field(l,d[k],30+(i%3)*181,434-Math.floor(i/3)*26,171))
+ campos.slice(12).filter(([k])=>k!=="observaciones").forEach(([k,l],i)=>field(l,d[k],30+(i%3)*181,434-Math.floor(i/3)*23,171))
+ text("Estabilidad: bomba aislada; micrones iniciales y finales, y minutos de observación.",30,319,7,false,navy)
  controles.forEach((label,i)=>{
- const col=i%2, row=Math.floor(i/2),x=30+col*275,y=326-row*15
+ const col=i%2, row=Math.floor(i/2),x=30+col*275,y=308-row*13
  text(label,x,y,7.2,true,ink,170)
  if(manual){for(let j=0;j<3;j++){p.drawRectangle({x:x+173+j*27,y:y-1,width:6,height:6,borderColor:gray,borderWidth:.7});text(["Sí","No","N/A"][j],x+181+j*27,y,6,false,ink,24)}}
  else text(d.controles?.[i]||"",x+181,y,8,true,navy,75)
  })
- text("Observaciones (valores según manual del fabricante):",30,263,8,true,navy)
+ text("Observaciones (aclarar diámetros no conformes / no verificados):",30,260,8,true,navy)
  const obs=limpio(d.observaciones||"")
  let rest=obs
  for(let i=0;i<3;i++){let line=rest;while(line.length&&font.widthOfTextAtSize(line,8)>535)line=line.slice(0,-1);if(line.length<rest.length&&line.lastIndexOf(" ")>20)line=line.slice(0,line.lastIndexOf(" "));if(!manual)text(line,30,250-i*12,8);p.drawLine({start:{x:30,y:247-i*12},end:{x:565,y:247-i*12},thickness:.5,color:gray});rest=rest.slice(line.length).trim()}
