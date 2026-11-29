@@ -84,14 +84,19 @@ export async function certificadoPdf(r:any, firmaT?:string,firmaC?:string) {
  function fixed(label:string,value:unknown,x:number,y:number,w=255){
  text(label,x,y,7,true,navy,w);text(value,x,y-12,9,false,ink,w);p.drawLine({start:{x,y:y-16},end:{x:x+w,y:y-16},thickness:.55,color:gray})
  }
+ const blanco=rgb(1,1,1)
+ p.drawRectangle({x:28,y:716,width:539,height:118,color:navy})
  const logo=await logoPdf(pdf)
- if(logo){const sc=Math.min(250/logo.width,47/logo.height);p.drawImage(logo,{x:30,y:774,width:logo.width*sc,height:logo.height*sc})}
- else text("RENACLI",30,790,25,true,navy)
- const qr=await pdf.embedPng(await QRCode.toDataURL(SITE+"/garantias/verificar/"+r.token,{width:240,margin:2,errorCorrectionLevel:"M"}))
- p.drawImage(qr,{x:493,y:761,width:73,height:73});text("Verificar certificado",480,751,7,false,navy,90)
- text("CERTIFICADO DE GARANTÍA POR INSTALACIÓN",30,753,15,true,navy,455)
- text(r.codigo+" | "+(manual?"Formulario manual - pendiente de registro":"Registro digital") ,30,738,9,true)
- text("www.renacli.com.ar",30,725,8,false,navy)
+ if(logo){const sc=Math.min(260/logo.width,48/logo.height);p.drawImage(logo,{x:39,y:797-logo.height*sc/2,width:logo.width*sc,height:logo.height*sc})}
+ else text("RENACLI",39,790,25,true,blanco)
+ const qr=await pdf.embedPng(await QRCode.toDataURL(SITE+"/garantias/verificar/"+r.token,{width:360,margin:4,errorCorrectionLevel:"M"}))
+ p.drawRectangle({x:475,y:741,width:82,height:85,color:blanco})
+ p.drawImage(qr,{x:479,y:752,width:74,height:74})
+ const etiquetaQr="Verificar certificado"
+ text(etiquetaQr,475+(82-font.widthOfTextAtSize(etiquetaQr,6.8))/2,745,6.8,false,navy,82)
+ text("CERTIFICADO DE GARANTÍA POR INSTALACIÓN",39,753,15,true,blanco,426)
+ text(r.codigo+" | "+(manual?"Formulario manual - pendiente de registro":"Registro digital"),39,738,9,true,blanco,426)
+ text("www.renacli.com.ar",39,725,8,false,blanco,426)
  bar("01  TÉCNICO RESPONSABLE - MATRÍCULA VIGENTE AL EMITIR",704)
  fixed("Nombre y apellido",r.tecnico.nombre,30,688,260);fixed("Matrícula / categoría",r.matricula+" / "+r.tecnico.categoria,305,688,260)
  fixed("Teléfono",r.tecnico.telefono,30,658,260);fixed("Localidad / vigencia hasta",r.tecnico.localidad+" / "+fecha(r.tecnico.vencimiento),305,658,260)
