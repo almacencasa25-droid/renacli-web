@@ -28,6 +28,22 @@ async function historia(t:any){
  if(e)throw e
  return (data||[]).map(({datos,...r}:any)=>({...r,datos:{cliente:datos?.cliente||"",marca:datos?.marca||"",modelo:datos?.modelo||""}}))
 }
+async function historiaPaginada(t:any,params:URLSearchParams){
+ const estado=params.get("estado")||"vigentes",estados=["vigentes","vencidos","pendientes","anulados"];
+ if(!estados.includes(estado))return error("Estado no válido",400);
+ const pagina=Number(params.get("pagina")||"1"),tam=15;
+ if(!Number.isSafeInteger(pagina)||pagina<1||pagina>1000000)return error("Página no válida",400);
+ const q=(params.get("q")||"").trim().slice(0,100).replace(/[^\p{L}\p{N}\s\-]/gu," ").trim();
+ let consulta=db().from(TABLE).select(META,{count:"exact"}).eq("matriculado_id",t.id).eq("matricula",t.numero_matricula);
+ if(estado==="vigentes")consulta=consulta.eq("estado","registrada").gte("vence",hoy());
+ if(estado==="vencidos")consulta=consulta.eq("estado","registrada").lt("vence",hoy());
+ if(estado==="pendientes")consulta=consulta.eq("estado","pendiente");
+ if(estado==="anulados")consulta=consulta.eq("estado","anulada");
+ if(q){const patron="%"+q+"%";consulta=consulta.or(["codigo","datos->>cliente","datos->>marca","datos->>modelo","datos->>serieInterior","datos->>serieExterior"].map(k=>k+".ilike."+patron).join(","))}
+ const {data,count,error:e}=await consulta.order("creado_en",{ascending:false}).order("id",{ascending:false}).range((pagina-1)*tam,pagina*tam-1);
+ if(e)throw e;
+ return json({certificados:(data||[]).map(({datos,...r}:any)=>({...r,datos:{cliente:datos?.cliente||"",marca:datos?.marca||"",modelo:datos?.modelo||""}})),total:count||0,pagina,tam});
+}
 export async function GET(req:NextRequest){
  try{
  const token=req.nextUrl.searchParams.get("token"),modo=req.nextUrl.searchParams.get("pdf")
@@ -48,7 +64,8 @@ export async function GET(req:NextRequest){
  }
  const t=await tecnicoSesion(req)
  if(!t)return error("Ingresá con una matrícula vigente",401)
- return json({tecnico:ficha(t),certificados:await historia(t)})
+ if(req.nextUrl.searchParams.get("historial")==="1")return await historiaPaginada(t,req.nextUrl.searchParams)
+ return json({tecnico:ficha(t),certificados:req.nextUrl.searchParams.get("sesion")==="1"?[]:await historia(t)})
  }catch(e){console.error("Garantías GET:",e instanceof Error?e.message:"Error de consulta");return error("No se pudo consultar el certificado",500)}
 }
 export async function POST(req:NextRequest){
@@ -66,7 +83,7 @@ export async function POST(req:NextRequest){
   if(e)throw e
   if(!t||!iguales(normalizarDni(t.dni),dni))return error("La matrícula o el DNI no coinciden",401)
   if(!vigencia(t))return error("Tu matrícula no se encuentra vigente. Comunicate con RENACLI.",403)
-  return setCookie(json({tecnico:ficha(t),certificados:await historia(t)}),tokenSesion(t.id,t.numero_matricula),7200)
+  return setCookie(json({tecnico:ficha(t),certificados:body.soloSesion===true?[]:await historia(t)}),tokenSesion(t.id,t.numero_matricula),7200)
  }
  if(accion==="anular"){
   if(!admin(req))return error("Acceso no autorizado",403)
