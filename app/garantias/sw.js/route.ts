@@ -1,0 +1,4 @@
+export const dynamic="force-static"
+export function GET(){
+ return new Response("self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));self.addEventListener('fetch',event=>{if(event.request.mode==='navigate'){event.respondWith(fetch(event.request).catch(()=>new Response('<!doctype html><html lang=es><meta charset=utf-8><meta name=viewport content=width=device-width,initial-scale=1><title>RENACLI</title><body><h1>Sin conexión</h1><p>Conectate a Internet para verificar tu matrícula y emitir certificados.</p><a href=/garantias>Volver a intentar</a></body></html>',{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}})))}});",{headers:{"Content-Type":"application/javascript; charset=utf-8","Cache-Control":"no-cache","Service-Worker-Allowed":"/garantias"}})
+}

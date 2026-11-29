@@ -4502,6 +4502,13 @@ export default async function AdministradorPage({
                     </a>
 
                     <a
+                      href="/administrador/garantias"
+                      style={{ ...botonBlanco, background: "#1b3a6b", color: "#ffffff", border: "1px solid #1b3a6b", boxShadow: "0 3px 8px rgba(15, 23, 42, 0.15)", borderRadius: "10px" }}
+                    >
+                      Garantías de instalación
+                    </a>
+
+                    <a
                       href="/administrador/respuestas-automaticas"
                       style={{ ...botonBlanco, background: "#087f88", color: "#ffffff", border: "1px solid #087f88", boxShadow: "0 3px 8px rgba(15, 23, 42, 0.15)", borderRadius: "10px" }}
                     >

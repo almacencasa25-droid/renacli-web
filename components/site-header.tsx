@@ -68,6 +68,10 @@ export function SiteHeader() {
             Inicio / Verificar matrícula
           </Link>
 
+          <Link href="/garantias" onClick={cerrarMenu} className="block border-b border-border bg-blue-50 px-5 py-4 text-sm font-bold text-[#1b3a6b] transition hover:bg-blue-100">
+            Matriculados · Garantías de instalación
+          </Link>
+
           <Link
             href="/reglamento"
             onClick={cerrarMenu}

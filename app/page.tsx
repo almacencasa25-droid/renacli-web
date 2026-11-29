@@ -124,6 +124,18 @@ export default function Home() {
           </div>
         </section>
 
+        {/* SECTOR PARA MATRICULADOS */}
+        <section className="mx-auto max-w-5xl px-4 pt-6 sm:px-6">
+          <div className="flex flex-col gap-4 rounded-2xl border border-[#1b3a6b]/20 bg-[#1b3a6b] p-5 text-white shadow-sm sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-blue-200">Exclusivo para matriculados vigentes</p>
+              <h2 className="mt-1 text-xl font-bold">Certificados de garantía de instalación</h2>
+              <p className="mt-1 text-sm text-blue-100">Emití garantías manuales o digitales de 12 meses, verificables por QR. Instalá el acceso directo en tu teléfono.</p>
+            </div>
+            <Link href="/garantias" className="shrink-0 rounded-xl bg-white px-5 py-3 text-center text-sm font-bold text-[#1b3a6b] hover:bg-blue-50">Ingresar al sector de garantías</Link>
+          </div>
+        </section>
+
         {/* ACCESOS RÁPIDOS */}
         <section className="border-b border-border bg-background">
           <div className="mx-auto max-w-5xl px-4 py-5 sm:px-6">

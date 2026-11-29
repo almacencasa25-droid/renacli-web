@@ -1,0 +1,25 @@
+{
+  "id": "/garantias",
+  "name": "RENACLI Garantías de instalación",
+  "short_name": "Garantías RENACLI",
+  "description": "Certificados de garantía para matriculados vigentes",
+  "start_url": "/garantias",
+  "scope": "/garantias",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#1b3a6b",
+  "icons": [
+    {
+      "src": "/garantias/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/garantias/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
