@@ -85,6 +85,15 @@ export async function POST(req:NextRequest){
   if(!vigencia(t))return error("Tu matrícula no se encuentra vigente. Comunicate con RENACLI.",403)
   return setCookie(json({tecnico:ficha(t),certificados:body.soloSesion===true?[]:await historia(t)}),tokenSesion(t.id,t.numero_matricula),7200)
  }
+ if(accion==="eliminar_error_emision"){
+  if(!esToken(body.token)||body.motivo!=="Error de emisión"||body.confirmado!==true)return error("Confirmá la eliminación por error de emisión")
+  const t=await tecnicoSesion(req)
+  if(!t)return error("La matrícula no está vigente o la sesión terminó. Volvé a ingresar.",403)
+  const {data,error:e}=await db().from(TABLE).delete().eq("token",body.token).eq("matriculado_id",t.id).eq("matricula",t.numero_matricula).or("and(estado.eq.registrada,vence.gte."+hoy()+"),and(estado.eq.anulada,motivo_anulacion.eq.Error de emisión)").select("id").maybeSingle()
+  if(e)throw e
+  if(!data)return error("Certificado no encontrado, no autorizado o no disponible para eliminar",404)
+  return json({ok:true,eliminado:true})
+ }
  if(accion==="anular"||accion==="eliminar_pendiente"){
   if(!esToken(body.token))return error("Certificado inválido")
   const administrador=admin(req)
@@ -95,6 +104,7 @@ export async function POST(req:NextRequest){
   const detalle=texto(body.detalle,500)
   const motivos=["Intervención de terceros no autorizados","Error de emisión","Otro motivo justificado","Anulación administrativa","Formulario sin utilizar"]
   if(!motivos.includes(motivo)||(!administrador&&motivo==="Anulación administrativa")||(!eliminar&&motivo==="Formulario sin utilizar"))return error("Seleccioná un motivo de anulación")
+  if(!eliminar&&motivo==="Error de emisión")return error("Para un error de emisión utilizá Eliminar definitivamente y confirmá la operación")
   if(!eliminar&&!detalle&&!administrador)return error("Describí el motivo y los hechos comprobados")
   let consulta=db().from(TABLE).update({estado:"anulada",motivo_anulacion:motivo,detalle_anulacion:detalle||null,anulado_en:new Date().toISOString(),anulado_por:administrador?"administracion":"tecnico"}).eq("token",body.token)
   if(!administrador)consulta=consulta.eq("matriculado_id",t!.id).eq("matricula",t!.numero_matricula)
