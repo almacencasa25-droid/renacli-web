@@ -9,8 +9,8 @@ export const metadata: Metadata = {
  manifest:"/garantias/manifest.webmanifest",
  alternates:{canonical:"/garantias"},
  robots:{index:true,follow:true},
- icons:{icon:"/garantias/icon-192.png",apple:"/garantias/icon-192.png"},
- appleWebApp:{capable:true,statusBarStyle:"default",title:"RENACLI Garantías"}
+ icons:{icon:{url:"/garantias/icono-v2/192",sizes:"192x192",type:"image/png"},apple:{url:"/garantias/icono-v2/192",sizes:"192x192",type:"image/png"}},
+ appleWebApp:{capable:true,statusBarStyle:"default",title:"Garantías"}
 }
 export default function GarantiasPage(){
  return <div className="min-h-dvh bg-slate-50 flex flex-col"><SiteHeader/><main className="flex-1"><GarantiasApp/></main><SiteFooter/></div>
