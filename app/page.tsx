@@ -1,3 +1,4 @@
+import NovedadesPopup from "@/components/NovedadesPopup"
 import Link from "next/link"
 import {
   QrCode,
@@ -105,6 +106,7 @@ export default function Home() {
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       <SiteHeader />
+      <NovedadesPopup destino="web" />
 
       <main className="flex-1">
         {/* ENCABEZADO */}
