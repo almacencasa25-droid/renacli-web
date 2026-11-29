@@ -101,7 +101,7 @@ export async function certificadoPdf(r:any, firmaT?:string,firmaC?:string) {
  fs.forEach(([k,l],i)=>field(l,d[k],30+(i%2)*275,614-Math.floor(i/2)*26,260))
  bar("03  MEDICIONES Y CONTROLES DE INSTALACIÓN",450)
  campos.slice(12).filter(([k])=>k!=="observaciones").forEach(([k,l],i)=>field(l,d[k],30+(i%3)*181,434-Math.floor(i/3)*23,171))
- text("Estabilidad: bomba aislada; micrones iniciales y finales, y minutos de observación.",30,319,7,false,navy)
+ text("Estabilidad: micrones mantenidos y duración (min); si varió, micrones iniciales y finales.",30,319,7,false,navy)
  controles.forEach((label,i)=>{
  const col=i%2, row=Math.floor(i/2),x=30+col*275,y=308-row*13
  text(label,x,y,7.2,true,ink,170)
