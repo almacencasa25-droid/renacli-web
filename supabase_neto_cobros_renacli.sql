@@ -1,0 +1,1 @@
+alter table public.renacli_ordenes_pago add column if not exists neto_mp numeric(12,2) check(neto_mp>=0 and neto_mp<=importe), add column if not exists liberacion_prevista date, add column if not exists liberacion_confirmada date, add column if not exists conciliacion_mp_en timestamptz;
