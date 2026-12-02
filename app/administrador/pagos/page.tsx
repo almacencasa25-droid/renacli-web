@@ -56,8 +56,8 @@ async function generarEnlace(form:FormData){
  const id=String(form.get("id")||"")
  if(!/^[0-9a-f-]{36}$/i.test(id))result("datos")
  const supabase=db()
- const {data:o,error}=await supabase.from("renacli_ordenes_pago").select("id,tipo,importe,estado,enlace,matricula_snapshot").eq("id",id).maybeSingle()
- if(error||!o||o.tipo!=="regularizacion"||o.matricula_snapshot!==process.env.RENACLI_PAGOS_PILOTO||o.estado!=="pendiente"||o.enlace)result("referencia")
+ const {data:o,error}=await supabase.from("renacli_ordenes_pago").select("id,tipo,importe,estado,enlace,matricula_snapshot,canal_pago").eq("id",id).maybeSingle()
+ if(error||!o||o.canal_pago!=="link"||o.tipo!=="regularizacion"||o.matricula_snapshot!==process.env.RENACLI_PAGOS_PILOTO||o.estado!=="pendiente"||o.enlace)result("referencia")
  let orderMP:any
  try{
    const response=await fetch("https://api.mercadopago.com/v1/orders",{
@@ -67,7 +67,7 @@ async function generarEnlace(form:FormData){
    if(response.ok)orderMP=await response.json();else{let code="";try{const e=await response.json();code=String(e.errors?.[0]?.code||e.code||"").replace(/[^a-zA-Z0-9_-]/g,"").slice(0,100)}catch{} console.error("[RENACLI PAGOS] Crear orden HTTP",response.status,code)}
  }catch{}
  if(!orderMP||typeof orderMP.id!=="string"||!/^ORD(?!TST)[A-Z0-9]{20,40}$/.test(orderMP.id)||orderMP.external_reference!=="renacli_"+o.id||!/^\d+$/.test(String(orderMP.user_id))||orderMP.country_code!=="ARG"||orderMP.currency!=="ARS"||Number(orderMP.total_amount)!==Number(o.importe)||!validLink(orderMP.checkout_url))result("proveedor")
- const {error:save}=await supabase.from("renacli_ordenes_pago").update({orden_mp_id:orderMP.id,vendedor_mp_id:String(orderMP.user_id),enlace:orderMP.checkout_url}).eq("id",id).eq("estado","pendiente").is("enlace",null)
+ const {error:save}=await supabase.from("renacli_ordenes_pago").update({orden_mp_id:orderMP.id,vendedor_mp_id:String(orderMP.user_id),enlace:orderMP.checkout_url}).eq("id",id).eq("estado","pendiente").eq("canal_pago","link").is("enlace",null)
  if(save)result("base")
  result("enlace")
 }
@@ -80,7 +80,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{resulta
  const {resultado}=await searchParams
  const active=enabled()
  const supabase=db()
- const campos="id,tipo,consulta_id,matriculado_id,matricula_snapshot,acreditacion_snapshot,importe,estado,estado_proveedor,pago_id,orden_mp_id,enlace,detalle,creado_en,pagado_en"
+ const campos="id,tipo,consulta_id,matriculado_id,matricula_snapshot,acreditacion_snapshot,importe,estado,estado_proveedor,pago_id,orden_mp_id,enlace,detalle,creado_en,pagado_en,canal_pago,transferencia_aviso_en"
  const pendientes:any[]=[],revision:any[]=[]
  let error=false
  for(let offset=0;;offset+=500){
@@ -108,6 +108,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{resulta
  return <main className="min-h-screen bg-slate-100 p-4 text-slate-900 sm:p-8"><div className="mx-auto max-w-6xl space-y-5">
  <a href="/administrador" className="font-semibold text-blue-800 underline">Volver al administrador</a>
  <header className="rounded-xl bg-[#1b3a6b] p-6 text-white"><p>RENACLI · Administración</p><h1 className="text-2xl font-bold">Gestión de pagos</h1><p className="mt-2 text-sm">Mercado Pago · Confirmación de acreditaciones de matrículas emitidas.</p></header>
+ <a href={BASE+"/transferencias"} className="inline-block rounded-lg bg-teal-700 px-5 py-3 font-bold text-white hover:bg-teal-800">Transferencias directas ({pendientes.filter(o=>o.canal_pago==="transferencia"&&o.transferencia_aviso_en).length} avisos para verificar)</a>
  {!active&&<div className="rounded-lg border border-amber-400 bg-amber-50 p-4 text-amber-900">Integración deshabilitada. Faltan las credenciales o la autorización de activación. No se generan cobros.</div>}
  {resultado&&mensajes[resultado]&&<p className="rounded-lg border bg-white p-4" role="status">{mensajes[resultado]}</p>}
  <form action={crearOrden} className="space-y-4 rounded-xl border bg-white p-5">
@@ -126,6 +127,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{resulta
  <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-bold">{conceptoOrden(o)} · {o.matricula_snapshot||"Trámite interno "+o.consulta_id}</p><p className="mt-1 text-lg font-bold text-slate-900">{titularOrden(o)||"Titular no verificado"}</p><p className="text-sm text-slate-600">{fecha(o.creado_en)} · {o.id}</p></div><div className="text-right"><p className="font-bold">{o.importe==null?"Importe histórico no informado":money(o.importe)}</p><p className={o.estado==="aplicado"||o.estado==="pagado"||o.estado==="pagado_manual"?"font-bold text-green-700":o.estado==="bonificado"?"font-bold text-blue-700":o.estado==="revision"?"font-bold text-red-700":"font-bold text-amber-700"}>{estados[o.estado]||o.estado}</p></div></div>
  {o.detalle&&<p className="text-sm">{o.detalle}</p>}{o.pago_id&&<p className="text-sm">Operación MP: {o.pago_id} · {o.estado_proveedor}</p>}
  {o.orden_mp_id&&<a href={BASE+"/verificar?id="+encodeURIComponent(o.id)} className="inline-block rounded-lg border border-blue-300 bg-blue-50 px-3 py-2 font-bold text-blue-800">Verificar en Mercado Pago</a>}
- {o.estado==="pendiente"&&(validLink(o.enlace)?<EnlacePago key={o.enlace} enlace={o.enlace} matricula={o.matricula_snapshot || undefined} importe={money(o.importe)} titular={titularOrden(o)} concepto={conceptoOrden(o)}/>:<form action={generarEnlace}><input type="hidden" name="id" value={o.id}/><button disabled={!active} className="rounded-lg bg-emerald-700 px-4 py-2 font-bold text-white disabled:opacity-40">Generar enlace de pago</button></form>)}
+ {o.canal_pago==="transferencia"&&<p className="rounded bg-teal-50 p-3 font-semibold text-teal-900">{o.estado==="pagado_manual"?"✓ Transferencia confirmada":o.transferencia_aviso_en?"Aviso de transferencia recibido · verificar ingreso":"Transferencia directa"} · <a href={BASE+"/transferencias"} className="underline">Gestionar</a></p>}
+ {o.canal_pago!=="transferencia"&&o.estado==="pendiente"&&(validLink(o.enlace)?<EnlacePago key={o.enlace} enlace={o.enlace} matricula={o.matricula_snapshot || undefined} importe={money(o.importe)} titular={titularOrden(o)} concepto={conceptoOrden(o)}/>:<form action={generarEnlace}><input type="hidden" name="id" value={o.id}/><button disabled={!active} className="rounded-lg bg-emerald-700 px-4 py-2 font-bold text-white disabled:opacity-40">Generar enlace de pago</button></form>)}
  </article>)}</section>)}<p className="text-xs text-slate-500">Se consultan todos los pendientes y las últimas 100 operaciones finalizadas. Los estados se actualizan periódicamente mientras la página está visible.</p></div></main>
 }
