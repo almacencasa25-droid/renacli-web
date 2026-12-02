@@ -80,7 +80,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{resulta
  const {resultado}=await searchParams
  const active=enabled()
  const supabase=db()
- const campos="id,tipo,consulta_id,matriculado_id,matricula_snapshot,acreditacion_snapshot,importe,estado,estado_proveedor,pago_id,enlace,detalle,creado_en,pagado_en"
+ const campos="id,tipo,consulta_id,matriculado_id,matricula_snapshot,acreditacion_snapshot,importe,estado,estado_proveedor,pago_id,orden_mp_id,enlace,detalle,creado_en,pagado_en"
  const pendientes:any[]=[],revision:any[]=[]
  let error=false
  for(let offset=0;;offset+=500){
@@ -125,6 +125,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{resulta
  {error?<p className="rounded-lg bg-white p-4 text-red-700">No se pudo leer la tabla de pagos. La migración puede estar pendiente.</p>:grupos.map(g=><section key={g.titulo} className="space-y-3"><h3 className={"border-b border-slate-300 pb-2 text-lg font-bold "+g.color}>{g.titulo} ({g.filas.length})</h3>{g.filas.length===0?<p className="rounded-lg bg-white p-3 text-sm text-slate-600">{g.vacio}</p>:g.filas.map(o=><article key={o.id} className="space-y-3 rounded-xl border bg-white p-4">
  <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-bold">{conceptoOrden(o)} · {o.matricula_snapshot||"Trámite interno "+o.consulta_id}</p><p className="mt-1 text-lg font-bold text-slate-900">{titularOrden(o)||"Titular no verificado"}</p><p className="text-sm text-slate-600">{fecha(o.creado_en)} · {o.id}</p></div><div className="text-right"><p className="font-bold">{o.importe==null?"Importe histórico no informado":money(o.importe)}</p><p className={o.estado==="aplicado"||o.estado==="pagado"||o.estado==="pagado_manual"?"font-bold text-green-700":o.estado==="bonificado"?"font-bold text-blue-700":o.estado==="revision"?"font-bold text-red-700":"font-bold text-amber-700"}>{estados[o.estado]||o.estado}</p></div></div>
  {o.detalle&&<p className="text-sm">{o.detalle}</p>}{o.pago_id&&<p className="text-sm">Operación MP: {o.pago_id} · {o.estado_proveedor}</p>}
+ {o.orden_mp_id&&<a href={BASE+"/verificar?id="+encodeURIComponent(o.id)} className="inline-block rounded-lg border border-blue-300 bg-blue-50 px-3 py-2 font-bold text-blue-800">Verificar en Mercado Pago</a>}
  {o.estado==="pendiente"&&(validLink(o.enlace)?<EnlacePago key={o.enlace} enlace={o.enlace} matricula={o.matricula_snapshot || undefined} importe={money(o.importe)} titular={titularOrden(o)} concepto={conceptoOrden(o)}/>:<form action={generarEnlace}><input type="hidden" name="id" value={o.id}/><button disabled={!active} className="rounded-lg bg-emerald-700 px-4 py-2 font-bold text-white disabled:opacity-40">Generar enlace de pago</button></form>)}
  </article>)}</section>)}<p className="text-xs text-slate-500">Se consultan todos los pendientes y las últimas 100 operaciones finalizadas. Los estados se actualizan periódicamente mientras la página está visible.</p></div></main>
 }
