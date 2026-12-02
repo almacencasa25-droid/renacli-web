@@ -1,10 +1,15 @@
-# Integración Mercado Pago (preparación)
-Rama de revisión. No activar ni aplicar la migración en producción sin prueba aislada.
-- Crear una aplicación Checkout Pro en Mercado Pago, comprobar disponibilidad del flujo clásico de pagos y configurar notificaciones del tópico payment.
-- URL productiva de notificaciones: https://www.renacli.com.ar/api/pagos/mercadopago
-- Configurar directamente en Vercel, como secretos del servidor: MP_ACCESS_TOKEN, MP_WEBHOOK_SECRET, MP_COLLECTOR_ID (identificador de la cuenta receptora). No compartir claves por chat ni GitHub.
-- RENACLI_PAGOS_ENABLED=true solo después de verificar el entorno y la migración. La ruta rechaza pagos de prueba; para pruebas de sandbox usar base aislada y adaptar exclusivamente el modo de prueba antes de activar producción.
-- Aplicar supabase_pagos_renacli.sql en base aislada y verificar privilegios (solo service_role). La interfaz utiliza importe autorizado por el administrador, no se fijaron precios por defecto. El acceso está en /administrador/pagos.
-- Probar firma incorrecta, pago pendiente, importe diferente, duplicados concurrentes, pago revertido, matrícula suspendida/liberada/cambiada después de emitir la orden, renovación anticipada y vencida, y falta de credenciales. Verificar que el vencimiento se extiende una única vez desde la mayor de la fecha actual y el vencimiento anterior.
-- Altas nuevas: registra el pago asociado al trámite; todavía requiere completar alta administrativa, incluida la foto, asignación del número y la habilitación de credencial, conforme al flujo existente. No automatiza la aprobación de documentos.
-- Pendiente: prueba integral de checkout/webhook, política de cancelación/conciliación y contracargos, configuración de tarifas, enlace público al trámite y automatización del alta después de validar todos los datos.
+# Integración Checkout Pro con Orders API
+Rama de revisión; no activar ni aplicar la migración en producción sin pruebas.
+## Prueba aislada
+- Configurar MP_ACCESS_TOKEN y MP_WEBHOOK_SECRET de prueba exclusivamente en Preview de integracion-pagos-renacli.
+- Configurar MP_TEST_PASSWORD (secreto exclusivo, al menos 16 caracteres) en la misma rama.
+- URL de webhook: https://renacli-web-git-integracion-pagos-renacli-renacli.vercel.app/api/pagos/mercadopago, evento Order (Mercado Pago).
+- /prueba-pagos permite crear una orden ficticia de ARS 1000 y consultar su estado. No accede a Supabase. Solo permite IDs ORDTST. La recepción del webhook queda registrada en logs; consultar también el panel de Mercado Pago.
+- Verificar acceso externo al webhook (la protección de despliegue puede bloquearlo). No deshabilitar protección general ni exponer secretos.
+- Probar tarjetas de prueba según https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/integration-test/test-purchase-with-card .
+- Un 200 con orden no encontrada solo confirma recepción firmada de una simulación, no acredita pago.
+## Producción (pendiente)
+- Verificar migración SQL en entorno aislado antes de aplicarla. Configurar MP_ACCESS_TOKEN, MP_WEBHOOK_SECRET, MP_COLLECTOR_ID de producción como secretos del servidor y RENACLI_PAGOS_ENABLED=true únicamente tras las pruebas.
+- URL de webhook de producción: https://www.renacli.com.ar/api/pagos/mercadopago, evento Order (Mercado Pago).
+- Probar firma incorrecta, pago pendiente, diferencia de importe, concurrencia y duplicados, reembolso, contracargo, suspensión y cambio de matrícula, renovación anticipada o vencida. Probar también cancelación y conciliación.
+- La pantalla de producción /administrador/pagos permite generar links por importe autorizado. Las altas requieren completar el legajo y asignar matrícula manualmente. No está implementado todavía el alta automática ni la publicación de enlaces en el trámite público. 
