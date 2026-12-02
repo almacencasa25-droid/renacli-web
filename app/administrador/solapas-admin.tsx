@@ -28,7 +28,9 @@ export default function SolapasAdmin(){
 
   function solapa(s:typeof secciones[number]){
     const selected=activa===s.id
-    const estilo=s.economia
+    const estilo=s.id==="empresas"
+      ? selected?"border-amber-800 bg-amber-700 text-white shadow-[inset_0_3px_0_#fcd34d]":"border-amber-400 bg-amber-100 text-amber-950 hover:bg-amber-200"
+      : s.economia
       ? selected?"border-emerald-800 bg-emerald-800 text-white shadow-[inset_0_3px_0_#6ee7b7]":"border-emerald-300 bg-emerald-100 text-emerald-900 hover:bg-emerald-200"
       : selected?"border-[#0d5689] bg-white text-[#0d5689] shadow-[inset_0_3px_0_#0d5689]":"border-[#b4c6d4] bg-[#c8d8e4] text-slate-800 hover:bg-[#edf5fa]"
     return <a key={s.id} href={s.href} title={s.titulo||s.label+" · "+s.detalle} aria-current={selected?"page":undefined} className={"flex h-[58px] w-full min-w-0 flex-col items-center justify-center rounded-t-lg border px-0.5 py-1.5 text-center no-underline transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-blue-700 "+estilo}>
