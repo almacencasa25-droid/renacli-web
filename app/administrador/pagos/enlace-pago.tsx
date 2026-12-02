@@ -4,7 +4,7 @@ import { useRef, useState } from "react"
 
 type CopyKind = "link" | "message"
 
-export default function EnlacePago({ enlace, matricula, importe, titular, concepto = "Pago de matriculación" }: { enlace: string; matricula?: string; importe?: string; titular?: string; concepto?: string }) {
+export default function EnlacePago({ enlace, matricula, importe, titular, concepto = "Pago de matriculación", transferencia = false }: { enlace: string; matricula?: string; importe?: string; titular?: string; concepto?: string; transferencia?: boolean }) {
   const input = useRef<HTMLInputElement>(null)
   const preview = useRef<HTMLTextAreaElement>(null)
   const [status, setStatus] = useState<{ kind: CopyKind; result: "copied" | "manual" } | null>(null)
@@ -13,15 +13,16 @@ export default function EnlacePago({ enlace, matricula, importe, titular, concep
     "",
     "Registro Nacional de Climatización y Refrigeración",
     "",
-    "Hola, te compartimos el enlace para abonar el trámite de RENACLI.",
+    transferencia ? "Hola, te compartimos tu solicitud de transferencia directa para abonar el trámite de RENACLI." : "Hola, te compartimos el enlace para abonar el trámite de RENACLI.",
     "",
     ...(titular ? ["*Titular:* " + titular] : []),
     "*Matrícula:* " + (matricula || ""),
     "*Importe a abonar:* " + (importe || ""),
     "",
-    "*Realizá tu pago de forma segura a través de Mercado Pago:*",
+    transferencia ? "*Ingresá al enlace para consultar los datos de la cuenta, realizar la transferencia desde tu banco o billetera y avisarnos cuando hayas abonado:*" : "*Realizá tu pago de forma segura a través de Mercado Pago:*",
     enlace,
     "",
+    ...(transferencia ? ["La acreditación se confirmará una vez verificado el ingreso en nuestra cuenta.", ""] : []),
     "Gracias por formar parte de RENACLI.",
     "www.renacli.com.ar",
   ].join("\n")
