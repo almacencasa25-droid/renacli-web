@@ -636,6 +636,10 @@ async function guardarClaveAppTecnico(
 
   const supabase = obtenerSupabaseAdmin()
 
+  const {data:existente,error:errorAcceso}=await supabase.from("credenciales_app_tecnico").select("habilitada,dispositivo_vinculado_at").eq("matriculado_id",matriculadoId).maybeSingle()
+  if(errorAcceso)return {ok:false,mensaje:"No se pudo comprobar el acceso actual. No se guardó ninguna clave."}
+  if(existente&&formData.get("confirmar_reemplazo")!=="on")return {ok:false,mensaje:"Ya existe una clave. Confirmá expresamente el reemplazo; se desvinculará el teléfono anterior."}
+
   const { error } = await supabase.rpc(
     "guardar_clave_app_tecnico",
     {
@@ -657,11 +661,9 @@ async function guardarClaveAppTecnico(
     }
   }
 
-  return {
-    ok: true,
-    mensaje:
-      "Clave guardada correctamente. Entregásela al técnico; RENACLI no conserva la clave visible.",
-  }
+  const {data:confirmado,error:errorConfirmacion}=await supabase.from("credenciales_app_tecnico").select("habilitada").eq("matriculado_id",matriculadoId).maybeSingle()
+  if(errorConfirmacion||confirmado?.habilitada!==true)return {ok:false,mensaje:"No se pudo confirmar el guardado del acceso. No entregues la clave hasta verificarlo."}
+  return {ok:true,mensaje:"Clave guardada y acceso confirmado. Ya podés copiarla y entregársela al técnico."}
 }
 
 async function guardarLogoRenacli(formData: FormData) {
@@ -2154,6 +2156,13 @@ export default async function AdministradorPage({
               : []
 
   const visibles = Array.from(new Map([...resultados,...matriculadosListado].map(m=>[m.id,m])).values())
+  const accesosPorMatriculado=new Map<number,{habilitada:boolean;dispositivo_vinculado_at:string|null}>()
+  let errorAccesos=false
+  for(let i=0;i<resultados.length;i+=100){
+    const {data,error}=await supabaseConfig.from("credenciales_app_tecnico").select("matriculado_id,habilitada,dispositivo_vinculado_at").in("matriculado_id",resultados.slice(i,i+100).map(m=>m.id))
+    if(error){errorAccesos=true;break}
+    for(const item of data||[])accesosPorMatriculado.set(item.matriculado_id,item)
+  }
   const pagosPorMatriculado = new Map<number,EstadoPagoPeriodo>()
   let errorPagos=false
   for(let i=0;i<visibles.length;i+=100){
@@ -3690,6 +3699,7 @@ export default async function AdministradorPage({
                         matriculado.numero_matricula ??
                         "Sin matrícula"
                       }
+                      estadoAcceso={errorAccesos?"error":!accesosPorMatriculado.has(matriculado.id)?"sin_clave":!accesosPorMatriculado.get(matriculado.id)?.habilitada?"deshabilitada":accesosPorMatriculado.get(matriculado.id)?.dispositivo_vinculado_at?"vinculado":"sin_vincular"}
                       action={guardarClaveAppTecnico}
                     />
 
