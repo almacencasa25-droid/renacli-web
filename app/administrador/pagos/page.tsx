@@ -1,0 +1,97 @@
+import { cookies } from "next/headers"
+import { redirect } from "next/navigation"
+import { createHash,timingSafeEqual } from "node:crypto"
+import { createClient } from "@supabase/supabase-js"
+export const dynamic="force-dynamic"
+export const metadata={title:"Gestión de pagos | RENACLI",robots:{index:false,follow:false}}
+const BASE="/administrador/pagos"
+const SITE="https://www.renacli.com.ar"
+function db(){
+ const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SECRET_KEY
+ if(!url||!key)throw new Error("Supabase sin configurar")
+ return createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}})
+}
+async function auth(){
+ const pw=process.env.RENACLI_ADMIN_PASSWORD, session=(await cookies()).get("renacli_admin_session")?.value||""
+ const a=Buffer.from(session),b=Buffer.from(createHash("sha256").update(pw||"").digest("hex"))
+ if(!pw||a.length!==b.length||!timingSafeEqual(a,b))redirect("/administrador")
+}
+function enabled(){
+ return process.env.VERCEL_ENV==="production"&&process.env.RENACLI_PAGOS_ENABLED==="true"&&!!process.env.MP_ACCESS_TOKEN&&!!process.env.MP_WEBHOOK_SECRET&&!!process.env.RENACLI_PAGOS_PILOTO
+}
+function validLink(link:unknown):link is string{
+ if(typeof link!=="string")return false
+ try{const u=new URL(link);return u.protocol==="https:"&&["www.mercadopago.com.ar","www.mercadopago.com"].includes(u.hostname)&&!u.username&&!u.password}catch{return false}
+}
+function result(code:string):never{redirect(BASE+"?resultado="+encodeURIComponent(code))}
+async function crearOrden(form:FormData){
+ "use server"
+ await auth()
+ if(!enabled())result("deshabilitado")
+ const tipo=String(form.get("tipo")||""),ref=String(form.get("referencia")||"").trim().toUpperCase()
+ const importeStr=String(form.get("importe")||"").trim().replace(",",".")
+ if(!/^[0-9]{1,10}(\.\d{1,2})?$/.test(importeStr)||Number(importeStr)<=0||!ref||form.get("validado")!=="on")result("datos")
+ const importe=Number(importeStr)
+ const supabase=db()
+ let order:any={tipo,importe}
+ if(tipo!=="regularizacion"||!/^RNC-\d{6}$/.test(ref)||ref!==process.env.RENACLI_PAGOS_PILOTO)result("datos")
+ const {data:mat,error:matError}=await supabase.from("matriculados").select("id,estado,numero_matricula,fecha_vencimiento,fecha_ultima_acreditacion").eq("numero_matricula",ref).maybeSingle()
+ if(matError||!mat||mat.estado!=="vigente"||!mat.fecha_vencimiento)result("referencia")
+ order={...order,matriculado_id:mat.id,matricula_snapshot:mat.numero_matricula,vencimiento_snapshot:mat.fecha_vencimiento,acreditacion_snapshot:mat.fecha_ultima_acreditacion}
+ const {data,error}=await supabase.from("renacli_ordenes_pago").insert(order).select("id").single()
+ if(error||!data)result(error?.code==="23505"?"duplicado":"base")
+ result("creado")
+}
+async function generarEnlace(form:FormData){
+ "use server"
+ await auth()
+ if(!enabled())result("deshabilitado")
+ const id=String(form.get("id")||"")
+ if(!/^[0-9a-f-]{36}$/i.test(id))result("datos")
+ const supabase=db()
+ const {data:o,error}=await supabase.from("renacli_ordenes_pago").select("id,tipo,importe,estado,enlace,matricula_snapshot").eq("id",id).maybeSingle()
+ if(error||!o||o.tipo!=="regularizacion"||o.matricula_snapshot!==process.env.RENACLI_PAGOS_PILOTO||o.estado!=="pendiente"||o.enlace)result("referencia")
+ let orderMP:any
+ try{
+   const response=await fetch("https://api.mercadopago.com/v1/orders",{
+     method:"POST",headers:{Authorization:"Bearer "+process.env.MP_ACCESS_TOKEN,"Content-Type":"application/json","X-Idempotency-Key":id},
+     body:JSON.stringify({type:"online",processing_mode:"manual",total_amount:Number(o.importe).toFixed(2),capture_mode:"automatic_async",external_reference:"renacli_"+o.id,items:[{title:"RENACLI - Pago de matrícula",quantity:1,unit_price:Number(o.importe).toFixed(2)}],config:{online:{success_url:SITE,failure_url:SITE,pending_url:SITE,auto_return:"all"}}}),
+     signal:AbortSignal.timeout(10000),cache:"no-store"})
+   if(response.ok)orderMP=await response.json();else{let code="";try{const e=await response.json();code=String(e.errors?.[0]?.code||e.code||"").replace(/[^a-zA-Z0-9_-]/g,"").slice(0,100)}catch{} console.error("[RENACLI PAGOS] Crear orden HTTP",response.status,code)}
+ }catch{}
+ if(!orderMP||typeof orderMP.id!=="string"||!/^ORD(?!TST)[A-Z0-9]{20,40}$/.test(orderMP.id)||orderMP.external_reference!=="renacli_"+o.id||!/^\d+$/.test(String(orderMP.user_id))||orderMP.country_code!=="ARG"||orderMP.currency!=="ARS"||Number(orderMP.total_amount)!==Number(o.importe)||!validLink(orderMP.checkout_url))result("proveedor")
+ const {error:save}=await supabase.from("renacli_ordenes_pago").update({orden_mp_id:orderMP.id,vendedor_mp_id:String(orderMP.user_id),enlace:orderMP.checkout_url}).eq("id",id).eq("estado","pendiente").is("enlace",null)
+ if(save)result("base")
+ result("enlace")
+}
+const mensajes:Record<string,string>={deshabilitado:"La integración no está habilitada.",datos:"Revisá los datos y la confirmación administrativa.",referencia:"No se encontró una referencia elegible.",duplicado:"Ya existe una orden para esta matrícula y período. Revisá el listado de órdenes.",base:"No se pudo guardar. Revisá la configuración de base de datos.",creado:"Orden guardada. Generá su enlace de pago.",proveedor:"Mercado Pago no devolvió un enlace válido. Revisá la cuenta y reintentá.",enlace:"Enlace generado. Compartilo únicamente con el solicitante correspondiente."}
+const estados:Record<string,string>={pendiente:"Pendiente",pagado:"Pagado · alta por completar",aplicado:"Pago acreditado",revision:"Revisión manual",cancelado:"Cancelado"}
+const money=(value:unknown)=>new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS"}).format(Number(value))
+const fecha=(value:unknown)=>new Date(String(value)).toLocaleString("es-AR",{timeZone:"America/Argentina/Buenos_Aires"})
+export default async function Page({searchParams}:{searchParams:Promise<{resultado?:string}>}){
+ await auth()
+ const {resultado}=await searchParams
+ const active=enabled()
+ const {data,error}=await db().from("renacli_ordenes_pago").select("id,tipo,consulta_id,matricula_snapshot,importe,estado,estado_proveedor,pago_id,enlace,detalle,creado_en,pagado_en").order("creado_en",{ascending:false}).limit(100)
+ const rows=data||[]
+ return <main className="min-h-screen bg-slate-100 p-4 text-slate-900 sm:p-8"><div className="mx-auto max-w-6xl space-y-5">
+ <a href="/administrador" className="font-semibold text-blue-800 underline">Volver al administrador</a>
+ <header className="rounded-xl bg-[#1b3a6b] p-6 text-white"><p>RENACLI · Administración</p><h1 className="text-2xl font-bold">Gestión de pagos</h1><p className="mt-2 text-sm">Mercado Pago · Confirmación de acreditaciones de matrículas emitidas.</p></header>
+ {!active&&<div className="rounded-lg border border-amber-400 bg-amber-50 p-4 text-amber-900">Integración deshabilitada. Faltan las credenciales o la autorización de activación. No se generan cobros.</div>}
+ {resultado&&mensajes[resultado]&&<p className="rounded-lg border bg-white p-4" role="status">{mensajes[resultado]}</p>}
+ <form action={crearOrden} className="space-y-4 rounded-xl border bg-white p-5">
+ <h2 className="text-lg font-bold">Nueva orden de cobro</h2>
+ <div className="grid gap-3 sm:grid-cols-3">
+ <label className="grid gap-1 font-semibold">Concepto<select name="tipo" className="rounded-lg border bg-slate-100 p-3"><option value="regularizacion">Pago de matrícula ya emitida</option></select></label>
+ <label className="grid gap-1 font-semibold">Trámite o matrícula<input required name="referencia" className="rounded-lg border bg-slate-100 p-3" placeholder="Número de trámite o RNC-000000"/></label>
+ <label className="grid gap-1 font-semibold">Importe (ARS)<input required name="importe" inputMode="decimal" className="rounded-lg border bg-slate-100 p-3" placeholder="Importe autorizado"/></label>
+ </div><label className="flex gap-2"><input type="checkbox" name="validado" required/>Confirmo que este importe corresponde a una matrícula emitida con pago pendiente.</label>
+ <p className="text-sm text-slate-600">Primera etapa: cobro piloto de {process.env.RENACLI_PAGOS_PILOTO||"una matrícula ya emitida"} sin alterar su estado ni vencimiento.</p>
+ <button disabled={!active||!!error} className="rounded-lg bg-blue-900 px-5 py-3 font-bold text-white disabled:opacity-40">Crear orden</button></form>
+ <h2 className="text-xl font-bold">Últimas 100 órdenes</h2>
+ {error?<p className="rounded-lg bg-white p-4 text-red-700">No se pudo leer la tabla de pagos. La migración puede estar pendiente.</p>:rows.length===0?<p className="rounded-lg bg-white p-4">Todavía no hay órdenes.</p>:rows.map(o=><article key={o.id} className="space-y-3 rounded-xl border bg-white p-4">
+ <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-bold">{o.tipo==="regularizacion"?"Pago de matrícula":o.tipo==="alta"?"Matriculación inicial":"Renovación"} · {o.matricula_snapshot||"Trámite interno "+o.consulta_id}</p><p className="text-sm text-slate-600">{fecha(o.creado_en)} · {o.id}</p></div><div className="text-right"><p className="font-bold">{money(o.importe)}</p><p className={o.estado==="aplicado"||o.estado==="pagado"?"font-bold text-green-700":o.estado==="revision"?"font-bold text-red-700":"font-bold text-amber-700"}>{estados[o.estado]||o.estado}</p></div></div>
+ {o.detalle&&<p className="text-sm">{o.detalle}</p>}{o.pago_id&&<p className="text-sm">Operación MP: {o.pago_id} · {o.estado_proveedor}</p>}
+ {o.estado==="pendiente"&&(validLink(o.enlace)?<div><label className="block text-sm font-semibold">Enlace para enviar al solicitante</label><input readOnly value={o.enlace} className="w-full rounded border bg-slate-100 p-2"/><a href={o.enlace} target="_blank" rel="noreferrer" className="mt-2 inline-block text-blue-800 underline">Abrir enlace</a></div>:<form action={generarEnlace}><input type="hidden" name="id" value={o.id}/><button disabled={!active} className="rounded-lg bg-emerald-700 px-4 py-2 font-bold text-white disabled:opacity-40">Generar enlace de pago</button></form>)}
+ </article>)}</div></main>
+}

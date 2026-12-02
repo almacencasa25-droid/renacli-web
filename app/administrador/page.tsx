@@ -4503,6 +4503,8 @@ export default async function AdministradorPage({
 
                     <a href="/administrador/novedades" style={{...botonBlanco,background:"#b45309",color:"#fff",border:"1px solid #b45309",borderRadius:"10px"}}>Publicidad y novedades</a>
 
+                    <a href="/administrador/pagos" style={{...botonBlanco,background:"#047857",color:"#fff",border:"1px solid #047857",borderRadius:"10px"}}>Gestión de pagos</a>
+
                     <a
                       href="/administrador/garantias"
                       style={{ ...botonBlanco, background: "#1b3a6b", color: "#ffffff", border: "1px solid #1b3a6b", boxShadow: "0 3px 8px rgba(15, 23, 42, 0.15)", borderRadius: "10px" }}
