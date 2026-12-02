@@ -1,0 +1,109 @@
+import {redirect} from "next/navigation"
+import {authEconomia,dbEconomia,dinero,hoy,dia,fechaCorta,importe,fechaValida,campo,boton,th,td,centavos} from "../economia"
+export const dynamic="force-dynamic"
+const BASE="/administrador/contabilidad"
+const origenes=["cuenta","socio1","socio2"]
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+function volver(form:FormData,r:string):never{const mes=String(form.get("mes")||"");redirect(BASE+"?resultado="+r+(/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(mes)?"&mes="+mes:""))}
+async function guardarSocios(form:FormData){
+ "use server"
+ await authEconomia()
+ const socio1=String(form.get("socio1")||"").trim(),socio2=String(form.get("socio2")||"").trim()
+ if(!socio1||!socio2||socio1.length>100||socio2.length>100||socio1.toLowerCase()===socio2.toLowerCase())volver(form,"datos")
+ const {error}=await dbEconomia().from("renacli_socios_config").update({socio1,socio2}).eq("id",1)
+ volver(form,error?"error":"ok")
+}
+async function movimiento(form:FormData){
+ "use server"
+ await authEconomia()
+ const fecha=String(form.get("fecha")||""),tipo=String(form.get("tipo")||""),detalle=String(form.get("detalle")||"").trim(),origen=String(form.get("origen")||""),monto=importe(form.get("importe"))
+ if(!fechaValida(fecha)||fecha>hoy()||!["egreso","retiro"].includes(tipo)||!origenes.includes(origen)||(tipo==="retiro"&&origen==="cuenta")||!monto||detalle.length<3||detalle.length>500)volver(form,"datos")
+ const {error}=await dbEconomia().from("renacli_movimientos").insert({fecha,tipo,detalle,origen,importe:monto})
+ volver(form,error?"error":"ok")
+}
+async function anular(form:FormData){
+ "use server"
+ await authEconomia()
+ const id=String(form.get("id")||"")
+ if(!uuid.test(id)||form.get("confirmar")!=="on")volver(form,"datos")
+ const {error,data}=await dbEconomia().from("renacli_movimientos").update({anulado_en:new Date().toISOString()}).eq("id",id).is("anulado_en",null).select("id")
+ volver(form,error||!data?.length?"error":"ok")
+}
+async function completarHistorico(form:FormData){
+ "use server"
+ await authEconomia()
+ const id=String(form.get("id")||""),fecha=String(form.get("fecha")||""),monto=importe(form.get("importe")),origen=String(form.get("origen")||""),medio=String(form.get("medio")||"").trim()
+ if(!uuid.test(id)||!fechaValida(fecha)||fecha>hoy()||!monto||!origenes.includes(origen)||!medio||medio.length>100||form.get("confirmar")!=="on")volver(form,"datos")
+ const db=dbEconomia()
+ const {data:o,error:e}=await db.from("renacli_ordenes_pago").select("detalle").eq("id",id).eq("estado","pagado_manual").is("importe",null).maybeSingle()
+ if(e||!o)volver(form,"error")
+ const {error,data}=await db.from("renacli_ordenes_pago").update({importe:monto,fecha_contable:fecha,origen_contable:origen,medio_contable:medio,detalle:(o.detalle||"")+" Datos contables completados por administración."}).eq("id",id).eq("estado","pagado_manual").is("importe",null).select("id")
+ volver(form,error||!data?.length?"error":"ok")
+}
+async function todas(query:any):Promise<{rows:any[];error:boolean}>{
+ const rows:any[]=[]
+ for(let offset=0;;offset+=500){const {data,error}=await query.range(offset,offset+499);if(error)return {rows:[],error:true};rows.push(...(data||[]));if(!data||data.length<500)return {rows,error:false}}
+}
+export default async function Page({searchParams}:{searchParams:Promise<{resultado?:string;mes?:string}>}){
+ await authEconomia()
+ const {resultado,mes:raw}=await searchParams
+ const mes=/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(raw||"")?raw!:""
+ const db=dbEconomia()
+ const [ordenes,movs,config]=await Promise.all([
+  todas(db.from("renacli_ordenes_pago").select("id,matriculado_id,matricula_snapshot,acreditacion_snapshot,tipo,estado,importe,fecha_contable,origen_contable,medio_contable,pagado_en,detalle,comprobante_numero,comprobante_titular,comprobante_ciudad,comprobante_concepto").in("estado",["aplicado","pagado","pagado_manual","revision"]).order("creado_en",{ascending:false}).order("id")),
+  todas(db.from("renacli_movimientos").select("*").order("fecha",{ascending:false}).order("id")),
+  db.from("renacli_socios_config").select("socio1,socio2").eq("id",1).single()
+ ])
+ const socios={socio1:config.data?.socio1||"Socio 1",socio2:config.data?.socio2||"Socio 2"}
+ const origen=(v:string)=>v==="cuenta"?"Cuenta RENACLI":v==="socio1"?socios.socio1:socios.socio2
+ const ids=Array.from(new Set(ordenes.rows.map(o=>o.matriculado_id).filter(x=>x!=null)))
+ const titulares=new Map<string,any>()
+ let errorTitulares=false
+ for(let i=0;i<ids.length;i+=100){const {data,error}=await db.from("matriculados").select("id,numero_matricula,apellido_nombre,localidad,provincia,fecha_emision").in("id",ids.slice(i,i+100));if(error)errorTitulares=true;for(const t of data||[])titulares.set(String(t.id),t)}
+ function titular(o:any){const t=titulares.get(String(o.matriculado_id));return t?.numero_matricula===o.matricula_snapshot?t:null}
+ function datos(o:any){const t=titular(o);return {nombre:o.comprobante_titular||t?.apellido_nombre||"Sin verificar",ciudad:o.comprobante_ciudad||[t?.localidad,t?.provincia].filter(Boolean).join(", ")||"Sin informar",concepto:o.comprobante_concepto||(o.tipo==="renovacion"||(o.tipo==="regularizacion"&&t?.fecha_emision&&o.acreditacion_snapshot>t.fecha_emision)?"Renovación":"Alta")}}
+ const incompletos=ordenes.rows.filter(o=>o.estado==="pagado_manual"&&o.importe==null)
+ const revisar=ordenes.rows.filter(o=>o.estado==="revision")
+ const ingresos=ordenes.rows.filter(o=>["aplicado","pagado","pagado_manual"].includes(o.estado)&&o.importe!=null&&(o.estado==="pagado_manual"?o.fecha_contable&&o.origen_contable:o.pagado_en)).map(o=>({...o,...datos(o),fecha:o.estado==="pagado_manual"?o.fecha_contable:dia(o.pagado_en),origen:o.estado==="pagado_manual"?o.origen_contable:"cuenta",medio:o.estado==="pagado_manual"?o.medio_contable:"Mercado Pago"})).filter(o=>!mes||o.fecha.startsWith(mes))
+ const movimientos=movs.rows.filter(m=>!mes||m.fecha.startsWith(mes))
+ const activos=movimientos.filter(m=>!m.anulado_en)
+ const egresos=activos.filter(m=>m.tipo==="egreso"),retiros=activos.filter(m=>m.tipo==="retiro")
+ const sumar=(rows:any[])=>rows.reduce((s,r)=>s+centavos(r.importe),0)
+ const totalI=sumar(ingresos),totalE=sumar(egresos),neto=totalI-totalE
+ const mitad1=Math.floor(neto/2),mitad2=neto-mitad1
+ const recibido1=sumar(ingresos.filter(o=>o.origen==="socio1")),recibido2=sumar(ingresos.filter(o=>o.origen==="socio2"))
+ const adelanto1=sumar(egresos.filter(m=>m.origen==="socio1")),adelanto2=sumar(egresos.filter(m=>m.origen==="socio2"))
+ const retiro1=sumar(retiros.filter(m=>m.origen==="socio1")),retiro2=sumar(retiros.filter(m=>m.origen==="socio2"))
+ const saldo1=mitad1+adelanto1-recibido1-retiro1,saldo2=mitad2+adelanto2-recibido2-retiro2
+ const caja=sumar(ingresos.filter(o=>o.origen==="cuenta"))-sumar(egresos.filter(m=>m.origen==="cuenta"))-retiro1-retiro2
+ const falla=ordenes.error||movs.error||!!config.error||errorTitulares
+ const moneda=(n:number)=>dinero(n/100)
+ const celdas=["Fecha","Matrícula","Titular","Ciudad","Concepto","Importe","Medio / destino","Comprobante"]
+ return <main className="min-h-screen bg-slate-100 p-4 text-slate-900 sm:p-6"><div className="mx-auto max-w-[1600px] space-y-4">
+ <header className="rounded-xl bg-[#1b3a6b] p-5 text-white"><h1 className="text-2xl font-bold">Contabilidad</h1><p className="mt-1 text-sm">Control interno de ingresos, egresos y liquidación de socios al 50%.</p></header>
+ {resultado&&<p role="status" className="rounded border bg-white p-3">{resultado==="ok"?"Movimiento o configuración guardados.":resultado==="datos"?"Revisá los datos, la fecha y la confirmación.":"No se pudo guardar. Revisá los datos y reintentá."}</p>}
+ <div className="flex flex-wrap items-center gap-3"><form className="flex flex-wrap items-center gap-2"><label>Mes <input type="month" name="mes" defaultValue={mes} className={campo+" w-auto"}/></label><button className={boton}>Consultar</button><a href={BASE} className="font-bold text-blue-800 underline">Todo el historial</a></form><span className="text-sm text-slate-600">{mes?"Período "+mes:"Historial completo"}</span></div>
+ {falla?<p className="rounded border bg-red-50 p-4 text-red-800">No se pudieron leer todos los datos. No se muestran totales parciales.</p>:<>
+ <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[["Ingresos registrados",totalI],["Egresos",totalE],["Resultado neto",neto],["Movimiento neto de cuenta",caja]].map(([k,v])=><div key={String(k)} className="rounded-xl border bg-white p-4"><p className="text-sm text-slate-600">{k}</p><p className="mt-1 text-xl font-bold">{moneda(Number(v))}</p></div>)}</div>
+ <div className="overflow-x-auto rounded-xl border bg-white"><table className="w-full min-w-[850px]"><thead><tr>{["Socio","50% neto","Adelantó gastos","Cobros personales","Retiros / reintegros","Saldo a liquidar"].map(h=><th key={h} className={th}>{h}</th>)}</tr></thead><tbody>{[[socios.socio1,mitad1,adelanto1,recibido1,retiro1,saldo1],[socios.socio2,mitad2,adelanto2,recibido2,retiro2,saldo2]].map((r,i)=><tr key={i}><td className={td+" font-bold"}>{r[0]}</td>{r.slice(1).map((v,j)=><td key={j} className={td+(j===4?" font-bold":"")}>{moneda(Number(v))}</td>)}</tr>)}</tbody></table></div>
+ <p className="text-sm text-slate-600">Saldo = 50% del resultado neto + gastos adelantados − cobros personales − retiros/reintegros ya recibidos. Un saldo negativo indica dinero a aportar o compensar. El movimiento de cuenta es el registrado, no un saldo bancario. Los retiros no son gastos.</p>
+ {(incompletos.length>0||revisar.length>0)&&<p className="rounded border border-amber-200 bg-amber-50 p-3 text-amber-900">{incompletos.length} pagos históricos sin importe y {revisar.length} operaciones en revisión no integran el total. No liquidar como definitivo hasta completar y conciliar.</p>}
+ </>}
+ <div className="grid gap-3 lg:grid-cols-2">
+ <details className="rounded-xl border bg-white p-4"><summary className="cursor-pointer font-bold">Registrar gasto / retiro de socio</summary><form action={movimiento} className="mt-3 grid gap-3 sm:grid-cols-2"><input type="hidden" name="mes" value={mes}/>
+ <label>Tipo<select name="tipo" className={campo}><option value="egreso">Gasto de RENACLI</option><option value="retiro">Retiro o reintegro desde cuenta</option></select></label>
+ <label>Fecha<input name="fecha" required type="date" max={hoy()} defaultValue={hoy()} className={campo}/></label>
+ <label>Importe<input name="importe" required type="number" min=".01" max="9999999999.99" step=".01" className={campo}/></label>
+ <label>Pagado por / socio receptor<select name="origen" className={campo}>{origenes.map(o=><option key={o} value={o}>{origen(o)}</option>)}</select></label>
+ <label className="sm:col-span-2">Detalle<input name="detalle" required minLength={3} maxLength={500} placeholder="Ej.: compra de impresora" className={campo}/></label>
+ <button className={boton+" sm:col-span-2"}>Registrar movimiento</button></form></details>
+ <details className="rounded-xl border bg-white p-4"><summary className="cursor-pointer font-bold">Nombres de los socios (50% cada uno)</summary><form action={guardarSocios} className="mt-3 grid gap-3"><input type="hidden" name="mes" value={mes}/><label>Socio 1<input name="socio1" defaultValue={socios.socio1} required maxLength={100} className={campo}/></label><label>Socio 2<input name="socio2" defaultValue={socios.socio2} required maxLength={100} className={campo}/></label><button className={boton}>Guardar nombres</button></form></details>
+ </div>
+ <h2 className="text-lg font-bold">Ingresos acreditados</h2>
+ <div className="overflow-x-auto rounded-xl border bg-white"><table className="w-full min-w-[1150px]"><thead><tr>{celdas.map(h=><th key={h} className={th}>{h}</th>)}</tr></thead><tbody>{ingresos.length===0?<tr><td colSpan={8} className={td}>No hay ingresos con importe informado para este período.</td></tr>:ingresos.map(o=><tr key={o.id}>{[fechaCorta(o.fecha),o.matricula_snapshot||"—",o.nombre,o.ciudad,o.concepto,dinero(o.importe),o.medio+" / "+origen(o.origen)].map((v,i)=><td className={td} key={i}>{v}</td>)}<td className={td}>{o.comprobante_numero?<a href="/administrador/comprobantes" className="font-bold text-blue-800 underline">{o.comprobante_numero}</a>:"—"}</td></tr>)}</tbody></table></div>
+ <h2 className="text-lg font-bold">Egresos, retiros y reintegros</h2>
+ <div className="overflow-x-auto rounded-xl border bg-white"><table className="w-full min-w-[900px]"><thead><tr>{["Fecha","Tipo","Detalle","Importe","Pagado por / receptor","Estado","Acción"].map(h=><th key={h} className={th}>{h}</th>)}</tr></thead><tbody>{movimientos.length===0?<tr><td colSpan={7} className={td}>Sin movimientos registrados.</td></tr>:movimientos.map(m=><tr key={m.id} className={m.anulado_en?"bg-slate-100 text-slate-500":""}>{[fechaCorta(m.fecha),m.tipo==="egreso"?"Gasto":"Retiro/reintegro",m.detalle,dinero(m.importe),origen(m.origen),m.anulado_en?"Anulado":"Vigente"].map((v,i)=><td key={i} className={td}>{v}</td>)}<td className={td}>{!m.anulado_en&&<details><summary className="cursor-pointer font-bold text-red-700">Anular</summary><form action={anular} className="mt-2 grid gap-2"><input type="hidden" name="id" value={m.id}/><input type="hidden" name="mes" value={mes}/><label><input type="checkbox" name="confirmar" required/> Confirmo</label><button className="rounded bg-red-700 p-2 font-bold text-white">Anular movimiento</button></form></details>}</td></tr>)}</tbody></table></div>
+ {incompletos.length>0&&<details className="rounded-xl border bg-white p-4"><summary className="cursor-pointer font-bold">Completar pagos históricos ({incompletos.length})</summary><p className="my-2 text-sm text-slate-600">Ya figuran pagados, pero falta informar el monto, fecha y medio real para contabilizarlos y emitir comprobante.</p><div className="overflow-x-auto"><table className="w-full min-w-[1150px]"><thead><tr>{["Matrícula","Titular","Importe real","Fecha del pago","Medio de pago","Recibido por","Confirmar"].map(h=><th key={h} className={th}>{h}</th>)}</tr></thead><tbody>{incompletos.map(o=><tr key={o.id}><td className={td}>{o.matricula_snapshot}</td><td className={td}>{datos(o).nombre}</td><td className={td}><input form={o.id} name="importe" type="number" min=".01" max="9999999999.99" step=".01" required className={campo}/></td><td className={td}><input form={o.id} name="fecha" type="date" required max={hoy()} className={campo}/></td><td className={td}><input form={o.id} name="medio" required maxLength={100} placeholder="Transferencia, efectivo..." className={campo}/></td><td className={td}><select form={o.id} name="origen" className={campo}>{origenes.map(x=><option key={x} value={x}>{origen(x)}</option>)}</select></td><td className={td}><form id={o.id} action={completarHistorico} className="flex items-center gap-2"><input type="hidden" name="id" value={o.id}/><input type="hidden" name="mes" value={mes}/><label><input name="confirmar" type="checkbox" required/> Verificado</label><button className={boton}>Guardar</button></form></td></tr>)}</tbody></table></div></details>}
+ <p className="text-sm text-slate-600">Los ingresos de Mercado Pago se registran por el importe bruto confirmado. Cargá las comisiones, retenciones y otros gastos reales como egresos de cuenta para obtener el neto. Control interno; no sustituye la contabilidad fiscal.</p>
+ </div></main>
+}
