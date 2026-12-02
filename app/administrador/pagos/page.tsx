@@ -73,8 +73,15 @@ export default async function Page({searchParams}:{searchParams:Promise<{resulta
  await auth()
  const {resultado}=await searchParams
  const active=enabled()
- const {data,error}=await db().from("renacli_ordenes_pago").select("id,tipo,consulta_id,matricula_snapshot,importe,estado,estado_proveedor,pago_id,enlace,detalle,creado_en,pagado_en").order("creado_en",{ascending:false}).limit(100)
+ const {data,error}=await db().from("renacli_ordenes_pago").select("id,tipo,consulta_id,matriculado_id,matricula_snapshot,importe,estado,estado_proveedor,pago_id,enlace,detalle,creado_en,pagado_en").order("creado_en",{ascending:false}).limit(100)
  const rows=data||[]
+ const ids=Array.from(new Set(rows.map(o=>o.matriculado_id).filter(id=>id!=null)))
+ const {data:titulares,error:errorTitulares}=ids.length?await db().from("matriculados").select("id,numero_matricula,apellido_nombre").in("id",ids):{data:[],error:null}
+ const porId=new Map((titulares||[]).map(t=>[String(t.id),t]))
+ function titularOrden(o:{matriculado_id:unknown;matricula_snapshot:unknown}){
+   const t=porId.get(String(o.matriculado_id))
+   return t&&t.numero_matricula===o.matricula_snapshot?String(t.apellido_nombre||"").trim().replace(/\s+/g," "):""
+ }
  return <main className="min-h-screen bg-slate-100 p-4 text-slate-900 sm:p-8"><div className="mx-auto max-w-6xl space-y-5">
  <a href="/administrador" className="font-semibold text-blue-800 underline">Volver al administrador</a>
  <header className="rounded-xl bg-[#1b3a6b] p-6 text-white"><p>RENACLI · Administración</p><h1 className="text-2xl font-bold">Gestión de pagos</h1><p className="mt-2 text-sm">Mercado Pago · Confirmación de acreditaciones de matrículas emitidas.</p></header>
@@ -90,9 +97,10 @@ export default async function Page({searchParams}:{searchParams:Promise<{resulta
  <p className="text-sm text-slate-600">Primera etapa: cobro piloto de {process.env.RENACLI_PAGOS_PILOTO||"una matrícula ya emitida"} sin alterar su estado ni vencimiento.</p>
  <button disabled={!active||!!error} className="rounded-lg bg-blue-900 px-5 py-3 font-bold text-white disabled:opacity-40">Crear orden</button></form>
  <h2 className="text-xl font-bold">Últimas 100 órdenes</h2>
+ {errorTitulares&&<p className="rounded-lg border bg-amber-50 p-3 text-amber-900">No se pudieron consultar los titulares. Verificá la matrícula antes de compartir un enlace.</p>}
  {error?<p className="rounded-lg bg-white p-4 text-red-700">No se pudo leer la tabla de pagos. La migración puede estar pendiente.</p>:rows.length===0?<p className="rounded-lg bg-white p-4">Todavía no hay órdenes.</p>:rows.map(o=><article key={o.id} className="space-y-3 rounded-xl border bg-white p-4">
- <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-bold">{o.tipo==="regularizacion"?"Pago de matrícula":o.tipo==="alta"?"Matriculación inicial":"Renovación"} · {o.matricula_snapshot||"Trámite interno "+o.consulta_id}</p><p className="text-sm text-slate-600">{fecha(o.creado_en)} · {o.id}</p></div><div className="text-right"><p className="font-bold">{money(o.importe)}</p><p className={o.estado==="aplicado"||o.estado==="pagado"?"font-bold text-green-700":o.estado==="revision"?"font-bold text-red-700":"font-bold text-amber-700"}>{estados[o.estado]||o.estado}</p></div></div>
+ <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-bold">{o.tipo==="regularizacion"?"Pago de matrícula":o.tipo==="alta"?"Matriculación inicial":"Renovación"} · {o.matricula_snapshot||"Trámite interno "+o.consulta_id}</p><p className="mt-1 text-lg font-bold text-slate-900">{titularOrden(o)||"Titular no verificado"}</p><p className="text-sm text-slate-600">{fecha(o.creado_en)} · {o.id}</p></div><div className="text-right"><p className="font-bold">{money(o.importe)}</p><p className={o.estado==="aplicado"||o.estado==="pagado"?"font-bold text-green-700":o.estado==="revision"?"font-bold text-red-700":"font-bold text-amber-700"}>{estados[o.estado]||o.estado}</p></div></div>
  {o.detalle&&<p className="text-sm">{o.detalle}</p>}{o.pago_id&&<p className="text-sm">Operación MP: {o.pago_id} · {o.estado_proveedor}</p>}
- {o.estado==="pendiente"&&(validLink(o.enlace)?<EnlacePago key={o.enlace} enlace={o.enlace} matricula={o.matricula_snapshot || undefined} importe={money(o.importe)}/>:<form action={generarEnlace}><input type="hidden" name="id" value={o.id}/><button disabled={!active} className="rounded-lg bg-emerald-700 px-4 py-2 font-bold text-white disabled:opacity-40">Generar enlace de pago</button></form>)}
+ {o.estado==="pendiente"&&(validLink(o.enlace)?<EnlacePago key={o.enlace} enlace={o.enlace} matricula={o.matricula_snapshot || undefined} importe={money(o.importe)} titular={titularOrden(o)}/>:<form action={generarEnlace}><input type="hidden" name="id" value={o.id}/><button disabled={!active} className="rounded-lg bg-emerald-700 px-4 py-2 font-bold text-white disabled:opacity-40">Generar enlace de pago</button></form>)}
  </article>)}</div></main>
 }
