@@ -4,16 +4,16 @@ import { useRef, useState } from "react"
 
 type CopyKind = "link" | "message"
 
-export default function EnlacePago({ enlace, matricula, importe, titular }: { enlace: string; matricula?: string; importe?: string; titular?: string }) {
+export default function EnlacePago({ enlace, matricula, importe, titular, concepto = "Pago de matriculación" }: { enlace: string; matricula?: string; importe?: string; titular?: string; concepto?: string }) {
   const input = useRef<HTMLInputElement>(null)
   const preview = useRef<HTMLTextAreaElement>(null)
   const [status, setStatus] = useState<{ kind: CopyKind; result: "copied" | "manual" } | null>(null)
   const mensaje = [
-    "*RENACLI | Pago de matrícula*",
+    "*RENACLI | " + concepto + "*",
     "",
     "Registro Nacional de Climatización y Refrigeración",
     "",
-    "Hola, te compartimos el enlace para abonar tu matrícula.",
+    "Hola, te compartimos el enlace para abonar el trámite de RENACLI.",
     "",
     ...(titular ? ["*Titular:* " + titular] : []),
     "*Matrícula:* " + (matricula || ""),
