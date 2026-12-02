@@ -1704,6 +1704,7 @@ async function obtenerTodosMatriculados():
 
 type EstadoPagoPeriodo = {matriculado_id: number; matricula_snapshot: string; vencimiento_snapshot: string; estado: string; detalle: string | null}
 const coloresPago: Record<string,{texto:string;fondo:string;color:string}> = {
+  pagado_manual:{texto:"PAGADO · ADMINISTRACIÓN",fondo:"#dcfce7",color:"#166534"},
   aplicado:{texto:"PAGO ACREDITADO",fondo:"#dcfce7",color:"#166534"},
   pagado:{texto:"PAGO ACREDITADO",fondo:"#dcfce7",color:"#166534"},
   pendiente:{texto:"PAGO PENDIENTE",fondo:"#fef3c7",color:"#92400e"},
