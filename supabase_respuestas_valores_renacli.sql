@@ -16,10 +16,10 @@ begin
  for v_tarifa in select codigo,importe,descuento from public.renacli_valores order by case codigo when 'alta' then 1 when 'renovacion' then 2 when 'base_inverter' then 3 when 'base_superior' then 4 else 5 end loop
   v_precio:=case when v_tarifa.importe is null then 'A confirmar por Administración' else public.renacli_formatear_variable(v_tarifa.importe::text,'moneda') end;
   v_final:=case when v_tarifa.importe is null then v_precio else public.renacli_formatear_variable(round(v_tarifa.importe*(100-v_tarifa.descuento)/100,2)::text,'moneda') end;
-  v_valores:=v_valores||case when v_valores='' then '' else E'\n' end||case v_tarifa.codigo when 'alta' then 'Matriculación' when 'renovacion' then 'Renovación' when 'base_inverter' then 'Ampliación Base a Inverter' when 'base_superior' then 'Ampliación Base a Superior' else 'Ampliación Inverter a Superior' end||': '||v_final||case when v_tarifa.importe is not null and v_tarifa.descuento>0 then ' ('||trim(to_char(v_tarifa.descuento,'FM990D99'))||'% de descuento)' else '' end;
+  v_valores:=v_valores||case when v_valores='' then '' else E'\n' end||case v_tarifa.codigo when 'alta' then 'Matriculación' when 'renovacion' then 'Renovación' when 'base_inverter' then 'Ampliación Base a Inverter' when 'base_superior' then 'Ampliación Base a Superior' else 'Ampliación Inverter a Superior' end||': '||v_final||case when v_tarifa.importe is not null and v_tarifa.descuento>0 then ' ('||trim_scale(v_tarifa.descuento)::text||'% de descuento)' else '' end;
   if v_tarifa.codigo='alta' then
    v_resultado:=replace(v_resultado,'{{precio_inscripcion}}',v_final);
-   v_promocion:=case when v_tarifa.importe is null then 'Consultá el importe con Administración.' when v_tarifa.descuento>0 then 'Precio habitual: '||v_precio||E'\nDescuento: '||trim(to_char(v_tarifa.descuento,'FM990D99'))||E'%\nPrecio vigente: '||v_final else 'Valor vigente de matriculación: '||v_final end;
+   v_promocion:=case when v_tarifa.importe is null then 'Consultá el importe con Administración.' when v_tarifa.descuento>0 then 'Precio habitual: '||v_precio||E'\nDescuento: '||trim_scale(v_tarifa.descuento)::text||E'%\nPrecio vigente: '||v_final else 'Valor vigente de matriculación: '||v_final end;
   elsif v_tarifa.codigo='renovacion' then
    v_resultado:=replace(v_resultado,'{{precio_renovacion}}',v_final);
   else
