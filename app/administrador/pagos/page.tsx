@@ -17,7 +17,7 @@ async function auth(){
  if(!pw||a.length!==b.length||!timingSafeEqual(a,b))redirect("/administrador")
 }
 function enabled(){
- return process.env.RENACLI_PAGOS_ENABLED==="true"&&!!process.env.MP_ACCESS_TOKEN&&!!process.env.MP_WEBHOOK_SECRET&&!!process.env.MP_COLLECTOR_ID
+ return process.env.VERCEL_ENV==="production"&&process.env.RENACLI_PAGOS_ENABLED==="true"&&!!process.env.MP_ACCESS_TOKEN&&!!process.env.MP_WEBHOOK_SECRET&&!!process.env.MP_COLLECTOR_ID
 }
 function validLink(link:unknown):link is string{
  if(typeof link!=="string")return false
@@ -57,16 +57,16 @@ async function generarEnlace(form:FormData){
  const supabase=db()
  const {data:o,error}=await supabase.from("renacli_ordenes_pago").select("id,tipo,importe,estado,enlace").eq("id",id).maybeSingle()
  if(error||!o||o.estado!=="pendiente"||o.enlace)result("referencia")
- let preference:any
+ let orderMP:any
  try{
-   const response=await fetch("https://api.mercadopago.com/checkout/preferences",{
+   const response=await fetch("https://api.mercadopago.com/v1/orders",{
      method:"POST",headers:{Authorization:"Bearer "+process.env.MP_ACCESS_TOKEN,"Content-Type":"application/json","X-Idempotency-Key":id},
-     body:JSON.stringify({items:[{id:o.id,title:o.tipo==="alta"?"RENACLI - Matriculación":"RENACLI - Renovación anual",quantity:1,unit_price:Number(o.importe),currency_id:"ARS"}],external_reference:"renacli:"+o.id,notification_url:SITE+"/api/pagos/mercadopago?source_news=webhooks",back_urls:{success:SITE,failure:SITE,pending:SITE}}),
+     body:JSON.stringify({type:"online",processing_mode:"manual",total_amount:Number(o.importe).toFixed(2),capture_mode:"automatic_async",external_reference:"renacli:"+o.id,items:[{title:o.tipo==="alta"?"RENACLI - Matriculación":"RENACLI - Renovación anual",quantity:1,unit_price:Number(o.importe).toFixed(2)}],config:{online:{success_url:SITE,failure_url:SITE,pending_url:SITE,auto_return:"all"}}}),
      signal:AbortSignal.timeout(10000),cache:"no-store"})
-   if(response.ok)preference=await response.json()
+   if(response.ok)orderMP=await response.json()
  }catch{}
- if(!preference||typeof preference.id!=="string"||!validLink(preference.init_point))result("proveedor")
- const {error:save}=await supabase.from("renacli_ordenes_pago").update({preferencia_id:preference.id,enlace:preference.init_point}).eq("id",id).eq("estado","pendiente").is("enlace",null)
+ if(!orderMP||typeof orderMP.id!=="string"||!/^ORD(?!TST)[A-Z0-9]{20,40}$/.test(orderMP.id)||orderMP.external_reference!=="renacli:"+o.id||String(orderMP.user_id)!==process.env.MP_COLLECTOR_ID||orderMP.currency!=="ARS"||!validLink(orderMP.checkout_url))result("proveedor")
+ const {error:save}=await supabase.from("renacli_ordenes_pago").update({orden_mp_id:orderMP.id,enlace:orderMP.checkout_url}).eq("id",id).eq("estado","pendiente").is("enlace",null)
  if(save)result("base")
  result("enlace")
 }
