@@ -1783,6 +1783,13 @@ type Props = {
     listado?: string
     config_guardada?: string
     config_error?: string
+    seccion?: string
+    logo_guardado?: string
+    logo_error?: string
+    logo_version?: string
+    icono_guardado?: string
+    icono_error?: string
+    icono_version?: string
   }>
 }
 
@@ -1950,6 +1957,8 @@ export default async function AdministradorPage({
     )
     .eq("id", 1)
     .maybeSingle()
+
+  const configuracionActiva = parametros.seccion === "configuracion" || [parametros.config_guardada,parametros.config_error,parametros.logo_guardado,parametros.logo_error,parametros.icono_guardado,parametros.icono_error].some(v=>v!==undefined)
 
   const mostrarNuevo =
     parametros.nuevo === "1"
@@ -2264,7 +2273,7 @@ export default async function AdministradorPage({
             color: "#172033",
           }}
         >
-          Panel de matriculados
+          {configuracionActiva ? "Configuración de RENACLI" : "Panel de matriculados"}
         </h2>
 
 
@@ -2507,7 +2516,8 @@ export default async function AdministradorPage({
           />
         )}
 
-        <details style={{ ...tarjeta, marginBottom: "24px" }}>
+        {configuracionActiva && <>
+        <details open style={{ ...tarjeta, marginBottom: "24px" }}>
           <summary style={{ cursor: "pointer", fontWeight: "bold", fontSize: "18px", color: "#172033" }}>
             Identidad visual — Logo RENACLI
           </summary>
@@ -2539,7 +2549,7 @@ export default async function AdministradorPage({
           </form>
         </details>
 
-        <details style={{ ...tarjeta, marginBottom: "24px" }}>
+        <details open style={{ ...tarjeta, marginBottom: "24px" }}>
           <summary style={{ cursor: "pointer", fontWeight: "bold", fontSize: "18px", color: "#172033" }}>
             Ícono de la aplicación RENACLI Credencial
           </summary>
@@ -2560,7 +2570,7 @@ export default async function AdministradorPage({
           </form>
         </details>
 
-        <details
+        <details open
           style={{
             ...tarjeta,
             marginBottom: "24px",
@@ -2731,8 +2741,9 @@ export default async function AdministradorPage({
             </div>
           </form>
         </details>
+        </>}
 
-        {matriculadoEditar ? (
+        {configuracionActiva ? null : matriculadoEditar ? (
           <div
             style={tarjeta}
           >
@@ -4566,37 +4577,6 @@ export default async function AdministradorPage({
                       Buscar matriculado
                     </a>
 
-                    <a
-                      href="/administrador/comunicaciones"
-                      style={{ ...botonBlanco, background: "#c96709", color: "#ffffff", border: "1px solid #c96709", boxShadow: "0 3px 8px rgba(15, 23, 42, 0.15)", borderRadius: "10px" }}
-                    >
-                      Comunicaciones y calificaciones
-                    </a>
-
-                    <a
-                      href="/administrador/evaluaciones"
-                      style={{ ...botonBlanco, background: "#7135b9", color: "#ffffff", border: "1px solid #7135b9", boxShadow: "0 3px 8px rgba(15, 23, 42, 0.15)", borderRadius: "10px" }}
-                    >
-                      Evaluaciones RENACLI
-                    </a>
-
-                    <a href="/administrador/novedades" style={{...botonBlanco,background:"#b45309",color:"#fff",border:"1px solid #b45309",borderRadius:"10px"}}>Publicidad y novedades</a>
-
-                    <a href="/administrador/pagos" style={{...botonBlanco,background:"#047857",color:"#fff",border:"1px solid #047857",borderRadius:"10px"}}>Gestión de pagos</a>
-
-                    <a
-                      href="/administrador/garantias"
-                      style={{ ...botonBlanco, background: "#1b3a6b", color: "#ffffff", border: "1px solid #1b3a6b", boxShadow: "0 3px 8px rgba(15, 23, 42, 0.15)", borderRadius: "10px" }}
-                    >
-                      Garantías de instalación
-                    </a>
-
-                    <a
-                      href="/administrador/respuestas-automaticas"
-                      style={{ ...botonBlanco, background: "#087f88", color: "#ffffff", border: "1px solid #087f88", boxShadow: "0 3px 8px rgba(15, 23, 42, 0.15)", borderRadius: "10px" }}
-                    >
-                      Respuestas automáticas
-                    </a>
                   </div>
                 </div>
 
