@@ -1,5 +1,6 @@
 import { cookies } from "next/headers"
 import EnlacePago from "./enlace-pago"
+import ActualizarPagos from "./actualizar-pagos"
 import { redirect } from "next/navigation"
 import { createHash,timingSafeEqual } from "node:crypto"
 import { createClient } from "@supabase/supabase-js"
@@ -78,8 +79,20 @@ export default async function Page({searchParams}:{searchParams:Promise<{resulta
  await auth()
  const {resultado}=await searchParams
  const active=enabled()
- const {data,error}=await db().from("renacli_ordenes_pago").select("id,tipo,consulta_id,matriculado_id,matricula_snapshot,acreditacion_snapshot,importe,estado,estado_proveedor,pago_id,enlace,detalle,creado_en,pagado_en").order("creado_en",{ascending:false}).limit(100)
- const rows=data||[]
+ const supabase=db()
+ const campos="id,tipo,consulta_id,matriculado_id,matricula_snapshot,acreditacion_snapshot,importe,estado,estado_proveedor,pago_id,enlace,detalle,creado_en,pagado_en"
+ const pendientes:any[]=[],revision:any[]=[]
+ let error=false
+ for(let offset=0;;offset+=500){
+   const {data,error:e}=await supabase.from("renacli_ordenes_pago").select(campos).in("estado",["pendiente","revision"]).order("creado_en",{ascending:false}).order("id",{ascending:false}).range(offset,offset+499)
+   if(e){error=true;break}
+   for(const o of data||[])(o.estado==="pendiente"?pendientes:revision).push(o)
+   if(!data||data.length<500)break
+ }
+ const historial=await supabase.from("renacli_ordenes_pago").select(campos).not("estado","in","(pendiente,revision)").order("creado_en",{ascending:false}).order("id",{ascending:false}).limit(100)
+ error=error||!!historial.error
+ const grupos=[{titulo:"Pagos pendientes",filas:pendientes,color:"text-amber-800",vacio:"No hay pagos pendientes."},{titulo:"Pagos en revisión",filas:revision,color:"text-red-800",vacio:"No hay pagos en revisión."},{titulo:"Historial de pagos y bonificaciones",filas:historial.data||[],color:"text-green-800",vacio:"Todavía no hay operaciones finalizadas."}]
+ const rows=grupos.flatMap(g=>g.filas)
  const ids=Array.from(new Set(rows.map(o=>o.matriculado_id).filter(id=>id!=null)))
  const {data:titulares,error:errorTitulares}=ids.length?await db().from("matriculados").select("id,numero_matricula,apellido_nombre,fecha_emision").in("id",ids):{data:[],error:null}
  const porId=new Map((titulares||[]).map(t=>[String(t.id),t]))
@@ -107,11 +120,11 @@ export default async function Page({searchParams}:{searchParams:Promise<{resulta
  <p className="text-sm text-slate-600">Dejá el importe vacío para aplicar automáticamente la tarifa y el descuento de <a href="/administrador/valores" className="font-semibold text-blue-800 underline">Valores</a>, o ingresá un importe autorizado para el caso particular.</p>
  <p className="text-sm text-slate-600">Primera etapa: cobro piloto de {process.env.RENACLI_PAGOS_PILOTO||"una matrícula ya emitida"} sin alterar su estado ni vencimiento.</p>
  <button disabled={!active||!!error} className="rounded-lg bg-blue-900 px-5 py-3 font-bold text-white disabled:opacity-40">Crear orden</button></form>
- <h2 className="text-xl font-bold">Últimas 100 órdenes</h2>
+ <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-bold">Órdenes de cobro</h2><ActualizarPagos/></div>
  {errorTitulares&&<p className="rounded-lg border bg-amber-50 p-3 text-amber-900">No se pudieron consultar los titulares. Verificá la matrícula antes de compartir un enlace.</p>}
- {error?<p className="rounded-lg bg-white p-4 text-red-700">No se pudo leer la tabla de pagos. La migración puede estar pendiente.</p>:rows.length===0?<p className="rounded-lg bg-white p-4">Todavía no hay órdenes.</p>:rows.map(o=><article key={o.id} className="space-y-3 rounded-xl border bg-white p-4">
+ {error?<p className="rounded-lg bg-white p-4 text-red-700">No se pudo leer la tabla de pagos. La migración puede estar pendiente.</p>:grupos.map(g=><section key={g.titulo} className="space-y-3"><h3 className={"border-b border-slate-300 pb-2 text-lg font-bold "+g.color}>{g.titulo} ({g.filas.length})</h3>{g.filas.length===0?<p className="rounded-lg bg-white p-3 text-sm text-slate-600">{g.vacio}</p>:g.filas.map(o=><article key={o.id} className="space-y-3 rounded-xl border bg-white p-4">
  <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-bold">{conceptoOrden(o)} · {o.matricula_snapshot||"Trámite interno "+o.consulta_id}</p><p className="mt-1 text-lg font-bold text-slate-900">{titularOrden(o)||"Titular no verificado"}</p><p className="text-sm text-slate-600">{fecha(o.creado_en)} · {o.id}</p></div><div className="text-right"><p className="font-bold">{o.importe==null?"Importe histórico no informado":money(o.importe)}</p><p className={o.estado==="aplicado"||o.estado==="pagado"||o.estado==="pagado_manual"?"font-bold text-green-700":o.estado==="bonificado"?"font-bold text-blue-700":o.estado==="revision"?"font-bold text-red-700":"font-bold text-amber-700"}>{estados[o.estado]||o.estado}</p></div></div>
  {o.detalle&&<p className="text-sm">{o.detalle}</p>}{o.pago_id&&<p className="text-sm">Operación MP: {o.pago_id} · {o.estado_proveedor}</p>}
  {o.estado==="pendiente"&&(validLink(o.enlace)?<EnlacePago key={o.enlace} enlace={o.enlace} matricula={o.matricula_snapshot || undefined} importe={money(o.importe)} titular={titularOrden(o)} concepto={conceptoOrden(o)}/>:<form action={generarEnlace}><input type="hidden" name="id" value={o.id}/><button disabled={!active} className="rounded-lg bg-emerald-700 px-4 py-2 font-bold text-white disabled:opacity-40">Generar enlace de pago</button></form>)}
- </article>)}</div></main>
+ </article>)}</section>)}<p className="text-xs text-slate-500">Se consultan todos los pendientes y las últimas 100 operaciones finalizadas. Los estados se actualizan periódicamente mientras la página está visible.</p></div></main>
 }
