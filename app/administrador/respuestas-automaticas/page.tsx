@@ -1,3 +1,5 @@
+import BancoManual from "./banco-manual"
+import {authEconomia,dbEconomia} from "../economia"
 import crypto from "crypto"
 import type { CSSProperties } from "react"
 import Link from "next/link"
@@ -21,6 +23,7 @@ import {
 const COOKIE_NAME = "renacli_admin_session"
 
 type SeccionModulo =
+  | "manual"
   | "control"
   | "valores"
   | "respuestas"
@@ -148,6 +151,7 @@ function obtenerMensajeOk(
   codigo?: string,
 ) {
   const mensajes: Record<string, string> = {
+    manual: "Respuesta manual guardada correctamente.",
     automatizacion_habilitada:
       "Las respuestas automáticas quedaron habilitadas.",
 
@@ -193,6 +197,7 @@ function obtenerMensajeError(
   codigo?: string,
 ) {
   const mensajes: Record<string, string> = {
+    manual: "No se pudo guardar o eliminar la respuesta manual. Revisá los datos.",
     automatizacion:
       "No fue posible cambiar el estado de las respuestas automáticas.",
 
@@ -260,6 +265,7 @@ function normalizarSeccion(
 ): SeccionModulo {
   const seccionesPermitidas =
     new Set<SeccionModulo>([
+      "manual",
       "control",
       "valores",
       "respuestas",
@@ -276,7 +282,38 @@ function normalizarSeccion(
     return valor as SeccionModulo
   }
 
-  return "control"
+  return "manual"
+}
+
+const MANUAL_URL="/administrador/respuestas-automaticas?seccion=manual"
+async function guardarManual(form:FormData){
+ "use server"
+ await authEconomia()
+ const codigo=String(form.get("codigo")||"").trim(),titulo=String(form.get("titulo")||"").trim(),categoria=String(form.get("categoria")||"").trim(),texto=String(form.get("texto")||"").trim()
+ if(!titulo||titulo.length>160||!categoria||categoria.length>100||!texto||texto.length>10000||codigo.length>100)redirect(MANUAL_URL+"&error=manual")
+ const db=dbEconomia()
+ const valores={titulo,categoria,texto,actualizado_en:new Date().toISOString()}
+ const resultado=codigo?await db.from("renacli_respuestas_manuales").update(valores).eq("codigo",codigo).select("codigo").single():await db.from("renacli_respuestas_manuales").insert(valores).select("codigo").single()
+ redirect(MANUAL_URL+(resultado.error?"&error=manual":"&mensaje=manual"))
+}
+async function eliminarManual(form:FormData){
+ "use server"
+ await authEconomia()
+ const codigo=String(form.get("codigo")||"").trim()
+ if(!codigo||codigo.length>100||form.get("confirmar")!=="on")redirect(MANUAL_URL+"&error=manual")
+ const {error}=await dbEconomia().from("renacli_respuestas_manuales").delete().eq("codigo",codigo)
+ redirect(MANUAL_URL+(error?"&error=manual":"&mensaje=manual"))
+}
+async function obtenerBancoManual(){
+ const db=dbEconomia()
+ const {data,error}=await db.from("renacli_respuestas_manuales").select("codigo,categoria,titulo,texto").order("categoria").order("titulo")
+ if(error)return {items:[],error:"No se pudo consultar el banco manual."}
+ const items=await Promise.all((data||[]).map(async item=>{
+   if(!item.texto.includes("{{"))return {...item,renderizado:item.texto}
+   const {data:renderizado,error:e}=await db.rpc("renacli_renderizar_respuesta",{p_plantilla:item.texto})
+   return {...item,renderizado:e||typeof renderizado!=="string"?"No se pudo consultar el valor vigente. Administración debe confirmar el importe antes de realizar el pago.":renderizado}
+ }))
+ return {items,error:""}
 }
 
 export default async function RespuestasAutomaticasPage({
@@ -300,6 +337,7 @@ export default async function RespuestasAutomaticasPage({
       parametros.seccion,
     )
 
+  const bancoManual=seccion==="manual"?await obtenerBancoManual():{items:[],error:""}
   const supabase =
     obtenerSupabaseAdmin()
 
@@ -595,6 +633,7 @@ export default async function RespuestasAutomaticasPage({
     titulo: string
     descripcion: string
   }> = [
+    {id:"manual",titulo:"Banco manual",descripcion:"Copiar para WhatsApp."},
     {
       id: "control",
       titulo: "Control",
@@ -723,6 +762,7 @@ export default async function RespuestasAutomaticasPage({
           )}
         </nav>
 
+        {seccion === "manual" && <BancoManual items={bancoManual.items} error={bancoManual.error} guardarAction={guardarManual} eliminarAction={eliminarManual}/>}
         {seccion === "control" && (
           <>
             <section style={bloqueDestacado}>
