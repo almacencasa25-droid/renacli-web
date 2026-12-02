@@ -1702,6 +1702,68 @@ async function obtenerTodosMatriculados():
   return (data ?? []) as MatriculadoAdmin[]
 }
 
+type EstadoPagoPeriodo = {matriculado_id: number; matricula_snapshot: string; vencimiento_snapshot: string; estado: string; detalle: string | null}
+const coloresPago: Record<string,{texto:string;fondo:string;color:string}> = {
+  aplicado:{texto:"PAGO ACREDITADO",fondo:"#dcfce7",color:"#166534"},
+  pagado:{texto:"PAGO ACREDITADO",fondo:"#dcfce7",color:"#166534"},
+  pendiente:{texto:"PAGO PENDIENTE",fondo:"#fef3c7",color:"#92400e"},
+  bonificado:{texto:"BONIFICADO · 100%",fondo:"#dbeafe",color:"#1d4ed8"},
+  revision:{texto:"PAGO EN REVISIÓN",fondo:"#fee2e2",color:"#991b1b"},
+  cancelado:{texto:"COBRO CANCELADO",fondo:"#f1f5f9",color:"#475569"},
+  sin_registro:{texto:"PAGO SIN REGISTRO",fondo:"#f1f5f9",color:"#475569"},
+  error:{texto:"PAGO NO VERIFICADO",fondo:"#fee2e2",color:"#991b1b"},
+}
+
+async function bonificarPeriodo(formData: FormData) {
+  "use server"
+  if (!(await estaAutorizado())) redirect("/administrador")
+  const id=Number(formData.get("id"))
+  const matricula=String(formData.get("matricula")||"")
+  const vencimiento=String(formData.get("vencimiento")||"")
+  const motivo=String(formData.get("motivo")||"").trim()
+  const q=String(formData.get("q")||"")
+  const listado=String(formData.get("listado")||"")
+  const destino=["vigentes","vencidas","suspendidas","bajas","proximas"].includes(listado)
+    ? "/administrador?listado="+encodeURIComponent(listado)
+    : "/administrador?buscar=1&q="+encodeURIComponent(q||matricula)
+  if (!Number.isSafeInteger(id)||id<=0||!/^RNC-\d{6}$/.test(matricula)||!/^\d{4}-\d{2}-\d{2}$/.test(vencimiento)||motivo.length<3||motivo.length>500||formData.get("confirmar")!=="on") redirect(destino+"&error=bonificacion_datos")
+  const {data,error}=await obtenerSupabaseAdmin().rpc("renacli_bonificar_periodo",{p_id:id,p_matricula:matricula,p_vencimiento:vencimiento,p_motivo:motivo})
+  if (error) {
+    console.error("[RENACLI] Error registrando bonificación",error.code)
+    redirect(destino+"&error=bonificacion")
+  }
+  if(data!=="bonificado") redirect(destino+"&error="+(data==="existente"?"bonificacion_existente":"bonificacion_datos"))
+  redirect(destino+"&mensaje=bonificado")
+}
+
+function EstadoPagoMatriculado({m,pago,error,q="",listado=""}:{m:MatriculadoAdmin;pago?:EstadoPagoPeriodo;error:boolean;q?:string;listado?:string}) {
+  const estado=error?"error":pago?.estado||"sin_registro"
+  const estilo=coloresPago[estado]||coloresPago.error
+  const vence=m.fecha_vencimiento?.slice(0,10)||""
+  const elegible=!error&&(!pago||pago.estado==="cancelado")&&!!m.numero_matricula&&!!vence&&vence>=fechaHoyArgentina()&&estadoEfectivo(m)!=="baja"
+  const renovado=!!m.fecha_emision&&!!m.fecha_ultima_acreditacion&&m.fecha_ultima_acreditacion.slice(0,10)>m.fecha_emision.slice(0,10)
+  return <div style={{display:"flex",flexDirection:"column",alignItems:"flex-start",gap:6,minWidth:190,maxWidth:"100%"}}>
+    <span style={{display:"inline-flex",padding:"6px 11px",borderRadius:8,fontSize:12,fontWeight:800,background:estilo.fondo,color:estilo.color}}>{estilo.texto}</span>
+    {vence&&<span style={{fontSize:12,color:"#475569"}}>Período hasta {formatearFecha(vence)}</span>}
+    {pago?.estado==="bonificado"&&pago.detalle&&<span style={{fontSize:12,color:"#475569",overflowWrap:"anywhere"}}>Motivo: {pago.detalle}</span>}
+    {pago?.estado==="pendiente"&&<a href="/administrador/pagos" style={{fontWeight:700,color:"#0d5689",fontSize:13}}>Ver gestión de pagos</a>}
+    {elegible&&<details style={{width:"100%",maxWidth:320}}>
+      <summary style={{cursor:"pointer",color:"#1d4ed8",fontWeight:700,fontSize:13}}>Bonificar {renovado?"renovación":"matriculación"}</summary>
+      <form action={bonificarPeriodo} style={{display:"grid",gap:8,marginTop:8,padding:10,background:"#eff6ff",border:"1px solid #bfdbfe",borderRadius:8}}>
+        <input type="hidden" name="id" value={m.id}/>
+        <input type="hidden" name="matricula" value={m.numero_matricula||""}/>
+        <input type="hidden" name="vencimiento" value={vence}/>
+        <input type="hidden" name="q" value={q}/>
+        <input type="hidden" name="listado" value={listado}/>
+        <label style={{fontSize:13,fontWeight:700}}>Motivo (obligatorio)<input name="motivo" required minLength={3} maxLength={500} placeholder="Ej.: promoción por recomendación" style={{width:"100%",boxSizing:"border-box",padding:8,background:"white",border:"1px solid #94a3b8",borderRadius:6,marginTop:4}}/></label>
+        <span style={{fontSize:12,color:"#475569"}}>Bonificación del 100% del período ya emitido. No cambia el vencimiento ni acredita dinero.</span>
+        <label style={{fontSize:12}}><input name="confirmar" type="checkbox" required/> Confirmo la bonificación de esta matrícula.</label>
+        <button type="submit" style={{background:"#1d4ed8",color:"white",padding:8,border:0,borderRadius:6,fontWeight:700}}>Registrar bonificación</button>
+      </form>
+    </details>}
+  </div>
+}
+
 type Props = {
   searchParams?: Promise<{
     error?: string
@@ -2081,6 +2143,27 @@ export default async function AdministradorPage({
               ? proximasAVencer
               : []
 
+  const visibles = Array.from(new Map([...resultados,...matriculadosListado].map(m=>[m.id,m])).values())
+  const pagosPorMatriculado = new Map<number,EstadoPagoPeriodo>()
+  let errorPagos=false
+  for(let i=0;i<visibles.length;i+=100){
+    const grupo=visibles.slice(i,i+100)
+    const porId=new Map(grupo.map(m=>[m.id,m]))
+    let offset=0
+    while(true){
+      const {data,error}=await supabaseConfig.from("renacli_ordenes_pago").select("matriculado_id,matricula_snapshot,vencimiento_snapshot,estado,detalle").in("matriculado_id",grupo.map(m=>m.id)).eq("tipo","regularizacion").order("creado_en",{ascending:false}).order("id",{ascending:false}).range(offset,offset+499)
+      if(error){errorPagos=true;console.error("[RENACLI] Error leyendo estados de pago",error.code);break}
+      for(const pago of (data||[]) as EstadoPagoPeriodo[]){
+        const m=porId.get(pago.matriculado_id)
+        if(!m||m.numero_matricula!==pago.matricula_snapshot||m.fecha_vencimiento?.slice(0,10)!==pago.vencimiento_snapshot)continue
+        const anterior=pagosPorMatriculado.get(m.id)
+        if(!anterior||(anterior.estado==="cancelado"&&pago.estado!=="cancelado"))pagosPorMatriculado.set(m.id,pago)
+      }
+      if(!data||data.length<500)break
+      offset+=500
+    }
+  }
+
   const tituloListado =
     listado === "vigentes"
       ? "Matrículas vigentes"
@@ -2252,6 +2335,9 @@ export default async function AdministradorPage({
             </div>
           )}
 
+        {parametros.mensaje==="bonificado"&&<Aviso texto="Bonificación registrada para el período indicado. No se modificó la vigencia." tipo="ok"/>}
+        {parametros.error==="bonificacion_existente"&&<Aviso texto="No se puede bonificar: ya existe un cobro, pago o bonificación para este período. Revisá Gestión de pagos." tipo="error"/>}
+        {(parametros.error==="bonificacion"||parametros.error==="bonificacion_datos")&&<Aviso texto="No se pudo registrar la bonificación. Verificá la matrícula, el vencimiento vigente y el motivo." tipo="error"/>}
         {parametros.mensaje ===
           "foto" && (
           <Aviso
@@ -3260,18 +3346,10 @@ export default async function AdministradorPage({
                         "20px",
                     }}
                   >
-                    <h3>
-                      {
-                        matriculado.apellido_nombre
-                      }
-                    </h3>
-
-                    <p>
-                      <strong>
-                        {matriculado.numero_matricula ||
-                          "SIN MATRÍCULA"}
-                      </strong>
-                    </p>
+                    <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:16,flexWrap:"wrap"}}>
+                      <div><h3>{matriculado.apellido_nombre}</h3><p><strong>{matriculado.numero_matricula||"SIN MATRÍCULA"}</strong></p></div>
+                      <EstadoPagoMatriculado m={matriculado} pago={pagosPorMatriculado.get(matriculado.id)} error={errorPagos} q={terminoBusqueda}/>
+                    </div>
 
                     <div
                       style={{
@@ -4680,10 +4758,10 @@ export default async function AdministradorPage({
                             "1px solid #e2e8f0",
                         }}
                       >
-                        <strong>
-                          {m.apellido_nombre ||
-                            "Sin nombre"}
-                        </strong>
+                        <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:14,flexWrap:"wrap"}}>
+                          <strong>{m.apellido_nombre||"Sin nombre"}</strong>
+                          <EstadoPagoMatriculado m={m} pago={pagosPorMatriculado.get(m.id)} error={errorPagos} listado={listado}/>
+                        </div>
                         <div
                           style={{
                             marginTop: "5px",
