@@ -31,14 +31,19 @@ async function crearOrden(form:FormData){
  if(!enabled())result("deshabilitado")
  const tipo=String(form.get("tipo")||""),ref=String(form.get("referencia")||"").trim().toUpperCase()
  const importeStr=String(form.get("importe")||"").trim().replace(",",".")
- if(!/^[0-9]{1,10}(\.\d{1,2})?$/.test(importeStr)||Number(importeStr)<=0||!ref||form.get("validado")!=="on")result("datos")
- const importe=Number(importeStr)
+ if((importeStr&&(!/^[0-9]{1,10}(\.\d{1,2})?$/.test(importeStr)||Number(importeStr)<=0))||!ref||form.get("validado")!=="on")result("datos")
  const supabase=db()
- let order:any={tipo,importe}
+ let order:any={tipo}
  if(tipo!=="regularizacion"||!/^RNC-\d{6}$/.test(ref)||ref!==process.env.RENACLI_PAGOS_PILOTO)result("datos")
- const {data:mat,error:matError}=await supabase.from("matriculados").select("id,estado,numero_matricula,fecha_vencimiento,fecha_ultima_acreditacion").eq("numero_matricula",ref).maybeSingle()
+ const {data:mat,error:matError}=await supabase.from("matriculados").select("id,estado,numero_matricula,fecha_emision,fecha_vencimiento,fecha_ultima_acreditacion").eq("numero_matricula",ref).maybeSingle()
  if(matError||!mat||mat.estado!=="vigente"||!mat.fecha_vencimiento)result("referencia")
- order={...order,matriculado_id:mat.id,matricula_snapshot:mat.numero_matricula,vencimiento_snapshot:mat.fecha_vencimiento,acreditacion_snapshot:mat.fecha_ultima_acreditacion}
+ const codigo=mat.fecha_emision&&mat.fecha_ultima_acreditacion>mat.fecha_emision?"renovacion":"alta"
+ const {data:tarifa,error:tarifaError}=await supabase.from("renacli_valores").select("importe,descuento").eq("codigo",codigo).maybeSingle()
+ if(tarifaError)result("base")
+ if(tarifa&&Number(tarifa.descuento)===100)result("bonificar")
+ const importe=importeStr?Number(importeStr):tarifa?.importe!=null?Math.round(Number(tarifa.importe)*(100-Number(tarifa.descuento)))/100:0
+ if(!Number.isFinite(importe)||importe<=0)result("valor")
+ order={...order,importe,matriculado_id:mat.id,matricula_snapshot:mat.numero_matricula,vencimiento_snapshot:mat.fecha_vencimiento,acreditacion_snapshot:mat.fecha_ultima_acreditacion}
  const {data,error}=await supabase.from("renacli_ordenes_pago").insert(order).select("id").single()
  if(error||!data)result(error?.code==="23505"?"duplicado":"base")
  result("creado")
@@ -65,7 +70,7 @@ async function generarEnlace(form:FormData){
  if(save)result("base")
  result("enlace")
 }
-const mensajes:Record<string,string>={deshabilitado:"La integración no está habilitada.",datos:"Revisá los datos y la confirmación administrativa.",referencia:"No se encontró una referencia elegible.",duplicado:"Ya existe una orden para esta matrícula y período. Revisá el listado de órdenes.",base:"No se pudo guardar. Revisá la configuración de base de datos.",creado:"Orden guardada. Generá su enlace de pago.",proveedor:"Mercado Pago no devolvió un enlace válido. Revisá la cuenta y reintentá.",enlace:"Enlace generado. Compartilo únicamente con el solicitante correspondiente."}
+const mensajes:Record<string,string>={valor:"Configurá el precio en Valores o ingresá un importe autorizado.",bonificar:"El descuento es del 100%. Registrá la bonificación desde Matriculados.",deshabilitado:"La integración no está habilitada.",datos:"Revisá los datos y la confirmación administrativa.",referencia:"No se encontró una referencia elegible.",duplicado:"Ya existe una orden para esta matrícula y período. Revisá el listado de órdenes.",base:"No se pudo guardar. Revisá la configuración de base de datos.",creado:"Orden guardada. Generá su enlace de pago.",proveedor:"Mercado Pago no devolvió un enlace válido. Revisá la cuenta y reintentá.",enlace:"Enlace generado. Compartilo únicamente con el solicitante correspondiente."}
 const estados:Record<string,string>={pendiente:"Pendiente",pagado:"Pagado · alta por completar",aplicado:"Pago acreditado",revision:"Revisión manual",cancelado:"Cancelado",bonificado:"Bonificado · 100%",pagado_manual:"Pagado · confirmado por administración"}
 const money=(value:unknown)=>new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS"}).format(Number(value))
 const fecha=(value:unknown)=>new Date(String(value)).toLocaleString("es-AR",{timeZone:"America/Argentina/Buenos_Aires"})
@@ -73,14 +78,19 @@ export default async function Page({searchParams}:{searchParams:Promise<{resulta
  await auth()
  const {resultado}=await searchParams
  const active=enabled()
- const {data,error}=await db().from("renacli_ordenes_pago").select("id,tipo,consulta_id,matriculado_id,matricula_snapshot,importe,estado,estado_proveedor,pago_id,enlace,detalle,creado_en,pagado_en").order("creado_en",{ascending:false}).limit(100)
+ const {data,error}=await db().from("renacli_ordenes_pago").select("id,tipo,consulta_id,matriculado_id,matricula_snapshot,acreditacion_snapshot,importe,estado,estado_proveedor,pago_id,enlace,detalle,creado_en,pagado_en").order("creado_en",{ascending:false}).limit(100)
  const rows=data||[]
  const ids=Array.from(new Set(rows.map(o=>o.matriculado_id).filter(id=>id!=null)))
- const {data:titulares,error:errorTitulares}=ids.length?await db().from("matriculados").select("id,numero_matricula,apellido_nombre").in("id",ids):{data:[],error:null}
+ const {data:titulares,error:errorTitulares}=ids.length?await db().from("matriculados").select("id,numero_matricula,apellido_nombre,fecha_emision").in("id",ids):{data:[],error:null}
  const porId=new Map((titulares||[]).map(t=>[String(t.id),t]))
  function titularOrden(o:{matriculado_id:unknown;matricula_snapshot:unknown}){
    const t=porId.get(String(o.matriculado_id))
    return t&&t.numero_matricula===o.matricula_snapshot?String(t.apellido_nombre||"").trim().replace(/\s+/g," "):""
+ }
+ function conceptoOrden(o:{tipo:string;matriculado_id:unknown;matricula_snapshot:unknown;acreditacion_snapshot?:string}){
+   const t=porId.get(String(o.matriculado_id))
+   if(o.tipo==="renovacion"||(o.tipo==="regularizacion"&&t?.numero_matricula===o.matricula_snapshot&&t?.fecha_emision&&o.acreditacion_snapshot&&o.acreditacion_snapshot>t.fecha_emision))return "Pago de renovación"
+   return "Pago de matriculación"
  }
  return <main className="min-h-screen bg-slate-100 p-4 text-slate-900 sm:p-8"><div className="mx-auto max-w-6xl space-y-5">
  <a href="/administrador" className="font-semibold text-blue-800 underline">Volver al administrador</a>
@@ -92,15 +102,16 @@ export default async function Page({searchParams}:{searchParams:Promise<{resulta
  <div className="grid gap-3 sm:grid-cols-3">
  <label className="grid gap-1 font-semibold">Concepto<select name="tipo" className="rounded-lg border bg-slate-100 p-3"><option value="regularizacion">Pago de matrícula ya emitida</option></select></label>
  <label className="grid gap-1 font-semibold">Trámite o matrícula<input required name="referencia" className="rounded-lg border bg-slate-100 p-3" placeholder="Número de trámite o RNC-000000"/></label>
- <label className="grid gap-1 font-semibold">Importe (ARS)<input required name="importe" inputMode="decimal" className="rounded-lg border bg-slate-100 p-3" placeholder="Importe autorizado"/></label>
+ <label className="grid gap-1 font-semibold">Importe (ARS)<input name="importe" inputMode="decimal" className="rounded-lg border bg-slate-100 p-3" placeholder="Automático según Valores"/></label>
  </div><label className="flex gap-2"><input type="checkbox" name="validado" required/>Confirmo que este importe corresponde a una matrícula emitida con pago pendiente.</label>
+ <p className="text-sm text-slate-600">Dejá el importe vacío para aplicar automáticamente la tarifa y el descuento de <a href="/administrador/valores" className="font-semibold text-blue-800 underline">Valores</a>, o ingresá un importe autorizado para el caso particular.</p>
  <p className="text-sm text-slate-600">Primera etapa: cobro piloto de {process.env.RENACLI_PAGOS_PILOTO||"una matrícula ya emitida"} sin alterar su estado ni vencimiento.</p>
  <button disabled={!active||!!error} className="rounded-lg bg-blue-900 px-5 py-3 font-bold text-white disabled:opacity-40">Crear orden</button></form>
  <h2 className="text-xl font-bold">Últimas 100 órdenes</h2>
  {errorTitulares&&<p className="rounded-lg border bg-amber-50 p-3 text-amber-900">No se pudieron consultar los titulares. Verificá la matrícula antes de compartir un enlace.</p>}
  {error?<p className="rounded-lg bg-white p-4 text-red-700">No se pudo leer la tabla de pagos. La migración puede estar pendiente.</p>:rows.length===0?<p className="rounded-lg bg-white p-4">Todavía no hay órdenes.</p>:rows.map(o=><article key={o.id} className="space-y-3 rounded-xl border bg-white p-4">
- <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-bold">{o.tipo==="regularizacion"?"Pago de matrícula":o.tipo==="alta"?"Matriculación inicial":"Renovación"} · {o.matricula_snapshot||"Trámite interno "+o.consulta_id}</p><p className="mt-1 text-lg font-bold text-slate-900">{titularOrden(o)||"Titular no verificado"}</p><p className="text-sm text-slate-600">{fecha(o.creado_en)} · {o.id}</p></div><div className="text-right"><p className="font-bold">{o.importe==null?"Importe histórico no informado":money(o.importe)}</p><p className={o.estado==="aplicado"||o.estado==="pagado"||o.estado==="pagado_manual"?"font-bold text-green-700":o.estado==="bonificado"?"font-bold text-blue-700":o.estado==="revision"?"font-bold text-red-700":"font-bold text-amber-700"}>{estados[o.estado]||o.estado}</p></div></div>
+ <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-bold">{conceptoOrden(o)} · {o.matricula_snapshot||"Trámite interno "+o.consulta_id}</p><p className="mt-1 text-lg font-bold text-slate-900">{titularOrden(o)||"Titular no verificado"}</p><p className="text-sm text-slate-600">{fecha(o.creado_en)} · {o.id}</p></div><div className="text-right"><p className="font-bold">{o.importe==null?"Importe histórico no informado":money(o.importe)}</p><p className={o.estado==="aplicado"||o.estado==="pagado"||o.estado==="pagado_manual"?"font-bold text-green-700":o.estado==="bonificado"?"font-bold text-blue-700":o.estado==="revision"?"font-bold text-red-700":"font-bold text-amber-700"}>{estados[o.estado]||o.estado}</p></div></div>
  {o.detalle&&<p className="text-sm">{o.detalle}</p>}{o.pago_id&&<p className="text-sm">Operación MP: {o.pago_id} · {o.estado_proveedor}</p>}
- {o.estado==="pendiente"&&(validLink(o.enlace)?<EnlacePago key={o.enlace} enlace={o.enlace} matricula={o.matricula_snapshot || undefined} importe={money(o.importe)} titular={titularOrden(o)}/>:<form action={generarEnlace}><input type="hidden" name="id" value={o.id}/><button disabled={!active} className="rounded-lg bg-emerald-700 px-4 py-2 font-bold text-white disabled:opacity-40">Generar enlace de pago</button></form>)}
+ {o.estado==="pendiente"&&(validLink(o.enlace)?<EnlacePago key={o.enlace} enlace={o.enlace} matricula={o.matricula_snapshot || undefined} importe={money(o.importe)} titular={titularOrden(o)} concepto={conceptoOrden(o)}/>:<form action={generarEnlace}><input type="hidden" name="id" value={o.id}/><button disabled={!active} className="rounded-lg bg-emerald-700 px-4 py-2 font-bold text-white disabled:opacity-40">Generar enlace de pago</button></form>)}
  </article>)}</div></main>
 }
