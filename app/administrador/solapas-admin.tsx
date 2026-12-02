@@ -8,6 +8,7 @@ const secciones = [
   {label:"Contabilidad",detalle:"Caja y socios",href:"/administrador/contabilidad",id:"contabilidad",economia:true},
   {label:"Comprobantes",detalle:"Constancias",href:"/administrador/comprobantes",id:"comprobantes",economia:true},
   {label:"Valores",detalle:"Tarifas",href:"/administrador/valores",id:"valores",economia:true},
+  {label:"Empresas",detalle:"Instituciones",href:"/administrador/empresas",id:"empresas"},
   {label:"Trámites",detalle:"Notificaciones",href:"/administrador/comunicaciones",id:"comunicaciones",titulo:"Trámites, notificaciones y calificaciones"},
   {label:"Evaluaciones",detalle:"Exámenes",href:"/administrador/evaluaciones",id:"evaluaciones"},
   {label:"Garantías",detalle:"Instalaciones",href:"/administrador/garantias",id:"garantias"},
@@ -38,7 +39,7 @@ export default function SolapasAdmin(){
   return <nav aria-label="Secciones de administración" className="sticky top-0 z-30 border-b-2 border-[#0d5689] bg-[#dce7ef] px-2 pt-2 shadow-sm sm:px-4 print:hidden">
     <div className="mx-auto w-full">
       <p className="px-1 pb-1 text-xs font-bold tracking-wide text-slate-600">RENACLI · ADMINISTRACIÓN</p>
-      <div className="grid w-full grid-cols-3 gap-1 pb-0 sm:grid-cols-6 lg:grid-cols-11">
+      <div className="grid w-full grid-cols-3 gap-1 pb-0 sm:grid-cols-6 lg:grid-cols-12">
         {secciones.map(solapa)}
       </div>
     </div>
