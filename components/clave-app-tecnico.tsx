@@ -10,6 +10,7 @@ type EstadoClave = {
 type Props = {
   matriculadoId: number
   numeroMatricula: string
+  estadoAcceso: "error" | "sin_clave" | "deshabilitada" | "vinculado" | "sin_vincular"
   action: (
     estadoAnterior: EstadoClave,
     formData: FormData
@@ -37,22 +38,33 @@ function generarClaveSegura() {
 export default function ClaveAppTecnico({
   matriculadoId,
   numeroMatricula,
+  estadoAcceso,
   action,
 }: Props) {
   const [clave, setClave] = useState("")
   const [copiado, setCopiado] = useState(false)
-  const [estado, formAction, pendiente] = useActionState(
-    action,
-    estadoInicial
-  )
+  const [guardada,setGuardada]=useState(false)
+  const [yaGuardada,setYaGuardada]=useState(false)
+  const [confirmar,setConfirmar]=useState(false)
+  const [estado, formAction, pendiente] = useActionState(async (prev:EstadoClave,form:FormData)=>{
+    const resultado=await action(prev,form)
+    setGuardada(resultado.ok)
+    if(resultado.ok){setYaGuardada(true);setConfirmar(false)}
+    return resultado
+  },estadoInicial)
+  const estadoActual=yaGuardada?"sin_vincular":estadoAcceso
+  const reemplazo=!["sin_clave","error"].includes(estadoActual)
+  const textoEstado={error:"No se pudo consultar el acceso",sin_clave:"Sin clave registrada",deshabilitada:"Acceso deshabilitado",vinculado:"Teléfono vinculado",sin_vincular:"Clave registrada · pendiente de vinculación"}[estadoActual]
 
   function nuevaClave() {
+    setGuardada(false)
+    setConfirmar(false)
     setClave(generarClaveSegura())
     setCopiado(false)
   }
 
   async function copiarClave() {
-    if (!clave) return
+    if (!clave || !guardada || pendiente) return
 
     try {
       await navigator.clipboard.writeText(clave)
@@ -93,7 +105,7 @@ export default function ClaveAppTecnico({
           fontWeight: "bold",
         }}
       >
-        Generar o reemplazar clave
+        {reemplazo ? "Reemplazar clave" : "Generar clave inicial"}
       </p>
 
       <p
@@ -109,6 +121,7 @@ export default function ClaveAppTecnico({
         vincular un nuevo dispositivo.
       </p>
 
+      <p role="status" style={{fontWeight:700,padding:"8px 10px",borderRadius:8,background:estadoActual==="vinculado"?"#dcfce7":"#fff7ed",color:estadoActual==="vinculado"?"#166534":"#9a3412"}}>{textoEstado}</p>
       <form action={formAction}>
         <input
           type="hidden"
@@ -152,6 +165,7 @@ export default function ClaveAppTecnico({
           <button
             type="button"
             onClick={nuevaClave}
+            disabled={pendiente || estadoAcceso==="error"}
             style={{
               border: "1px solid #2563eb",
               borderRadius: "9px",
@@ -168,24 +182,25 @@ export default function ClaveAppTecnico({
           <button
             type="button"
             onClick={copiarClave}
-            disabled={!clave}
+            disabled={!clave || !guardada || pendiente}
             style={{
               border: "1px solid #cbd5e1",
               borderRadius: "9px",
               padding: "10px 13px",
               background: "white",
-              color: clave ? "#334155" : "#94a3b8",
+              color: guardada ? "#334155" : "#94a3b8",
               fontWeight: "bold",
-              cursor: clave ? "pointer" : "not-allowed",
+              cursor: guardada ? "pointer" : "not-allowed",
             }}
           >
             {copiado ? "Copiada" : "Copiar"}
           </button>
         </div>
 
+        {reemplazo && clave && !guardada && <label style={{display:"flex",alignItems:"center",gap:8,marginTop:12,fontWeight:700,color:"#9a3412",fontSize:13}}><input name="confirmar_reemplazo" type="checkbox" checked={confirmar} onChange={e=>setConfirmar(e.target.checked)} disabled={pendiente} required/>Confirmo el reemplazo de la clave y la desvinculación del teléfono anterior.</label>}
         <button
           type="submit"
-          disabled={!clave || pendiente}
+          disabled={!clave || pendiente || guardada || estadoAcceso==="error" || (reemplazo&&!confirmar)}
           style={{
             marginTop: "12px",
             border: 0,
@@ -201,10 +216,10 @@ export default function ClaveAppTecnico({
         >
           {pendiente
             ? "Guardando..."
-            : "Guardar / reemplazar clave"}
+            : guardada ? "Clave guardada" : reemplazo ? "Confirmar y reemplazar clave" : "Guardar clave"}
         </button>
 
-        {estado.mensaje && (
+        {estado.mensaje && (guardada || !estado.ok) && (
           <p
             style={{
               margin: "12px 0 0",
@@ -228,9 +243,7 @@ export default function ClaveAppTecnico({
             lineHeight: 1.45,
           }}
         >
-          Importante: copiá o anotá la clave antes de salir de esta
-          pantalla. RENACLI guarda solamente su versión protegida y no
-          puede mostrarla nuevamente.
+          Primero guardá la clave y esperá la confirmación. Después copiála y entregásela al técnico por un canal privado. RENACLI guarda solamente su versión protegida y no puede mostrarla nuevamente.
         </p>
       </form>
     </div>
