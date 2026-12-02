@@ -2,43 +2,71 @@
 
 import { useRef, useState } from "react"
 
-export default function EnlacePago({ enlace }: { enlace: string }) {
-  const input = useRef<HTMLInputElement>(null)
-  const [status, setStatus] = useState<"idle" | "copied" | "manual">("idle")
+type CopyKind = "link" | "message"
 
-  async function copiar() {
+export default function EnlacePago({ enlace, matricula, importe }: { enlace: string; matricula?: string; importe?: string }) {
+  const input = useRef<HTMLInputElement>(null)
+  const preview = useRef<HTMLTextAreaElement>(null)
+  const [status, setStatus] = useState<{ kind: CopyKind; result: "copied" | "manual" } | null>(null)
+  const mensaje = [
+    "*RENACLI | Pago de matrícula*",
+    "",
+    "Registro Nacional de Climatización y Refrigeración",
+    "",
+    "Hola, te compartimos el enlace para abonar tu matrícula.",
+    "",
+    "*Matrícula:* " + (matricula || ""),
+    "*Importe a abonar:* " + (importe || ""),
+    "",
+    "*Realizá tu pago de forma segura a través de Mercado Pago:*",
+    enlace,
+    "",
+    "Gracias por formar parte de RENACLI.",
+    "www.renacli.com.ar",
+  ].join("\n")
+
+  async function copiar(kind: CopyKind) {
+    const value = kind === "message" ? mensaje : enlace
+    const field = kind === "message" ? preview.current : input.current
     try {
-      await navigator.clipboard.writeText(enlace)
-      setStatus("copied")
+      await navigator.clipboard.writeText(value)
+      setStatus({ kind, result: "copied" })
     } catch {
-      input.current?.focus()
-      input.current?.select()
+      field?.focus()
+      field?.select()
       try {
-        if (document.execCommand("copy")) {
-          setStatus("copied")
+        if (field && document.execCommand("copy")) {
+          setStatus({ kind, result: "copied" })
           return
         }
       } catch {}
-      setStatus("manual")
+      setStatus({ kind, result: "manual" })
     }
   }
 
+  const copied = (kind: CopyKind) => status?.kind === kind && status.result === "copied"
+  const style = (kind: CopyKind) => "inline-flex items-center gap-2 rounded-lg px-4 py-2 font-bold text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 " + (copied(kind) ? "bg-emerald-700 hover:bg-emerald-800" : kind === "message" ? "bg-teal-700 hover:bg-teal-800" : "bg-blue-900 hover:bg-blue-800")
+
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <label className="block text-sm font-semibold">
         Enlace para enviar al solicitante
         <input ref={input} readOnly value={enlace} className="mt-1 w-full rounded border bg-slate-100 p-2 font-normal" />
       </label>
+      {matricula && importe && <label className="block text-sm font-semibold">
+        Mensaje listo para WhatsApp
+        <textarea ref={preview} readOnly value={mensaje} rows={10} className="mt-1 w-full rounded border bg-slate-100 p-3 font-normal leading-relaxed" />
+      </label>}
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={copiar} className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 font-bold text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${status === "copied" ? "bg-emerald-700 hover:bg-emerald-800" : "bg-blue-900 hover:bg-blue-800"}`}>
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            {status === "copied" ? <path d="m5 12 4 4L19 6" /> : <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></>}
-          </svg>
-          {status === "copied" ? "Enlace copiado" : "Copiar enlace"}
+        {matricula && importe && <button type="button" onClick={() => copiar("message")} className={style("message")}>
+          {copied("message") ? "Mensaje copiado" : "Copiar mensaje de pago"}
+        </button>}
+        <button type="button" onClick={() => copiar("link")} className={style("link")}>
+          {copied("link") ? "Enlace copiado" : "Copiar enlace"}
         </button>
         <a href={enlace} target="_blank" rel="noreferrer" className="font-semibold text-blue-800 underline">Abrir enlace</a>
-        <span role="status" aria-live="polite" className="text-sm text-slate-600">{status === "copied" ? "Listo para pegar en WhatsApp o correo." : status === "manual" ? "Enlace seleccionado. Presioná Ctrl+C o elegí Copiar." : ""}</span>
       </div>
+      <p role="status" aria-live="polite" className="text-sm text-slate-600">{status?.result === "copied" ? "Listo para pegar en WhatsApp o correo." : status?.result === "manual" ? "Texto seleccionado. Presioná Ctrl+C o elegí Copiar." : ""}</p>
     </div>
   )
 }
