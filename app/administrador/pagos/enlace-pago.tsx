@@ -4,7 +4,7 @@ import { useRef, useState } from "react"
 
 type CopyKind = "link" | "message"
 
-export default function EnlacePago({ enlace, matricula, importe }: { enlace: string; matricula?: string; importe?: string }) {
+export default function EnlacePago({ enlace, matricula, importe, titular }: { enlace: string; matricula?: string; importe?: string; titular?: string }) {
   const input = useRef<HTMLInputElement>(null)
   const preview = useRef<HTMLTextAreaElement>(null)
   const [status, setStatus] = useState<{ kind: CopyKind; result: "copied" | "manual" } | null>(null)
@@ -15,6 +15,7 @@ export default function EnlacePago({ enlace, matricula, importe }: { enlace: str
     "",
     "Hola, te compartimos el enlace para abonar tu matrícula.",
     "",
+    ...(titular ? ["*Titular:* " + titular] : []),
     "*Matrícula:* " + (matricula || ""),
     "*Importe a abonar:* " + (importe || ""),
     "",
