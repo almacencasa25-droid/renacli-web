@@ -17,7 +17,7 @@ async function auth(){
  if(!pw||a.length!==b.length||!timingSafeEqual(a,b))redirect("/administrador")
 }
 function enabled(){
- return process.env.VERCEL_ENV==="production"&&process.env.RENACLI_PAGOS_ENABLED==="true"&&!!process.env.MP_ACCESS_TOKEN&&!!process.env.MP_WEBHOOK_SECRET
+ return process.env.VERCEL_ENV==="production"&&process.env.RENACLI_PAGOS_ENABLED==="true"&&!!process.env.MP_ACCESS_TOKEN&&!!process.env.MP_WEBHOOK_SECRET&&!!process.env.RENACLI_PAGOS_PILOTO
 }
 function validLink(link:unknown):link is string{
  if(typeof link!=="string")return false
@@ -34,7 +34,7 @@ async function crearOrden(form:FormData){
  const importe=Number(importeStr)
  const supabase=db()
  let order:any={tipo,importe}
- if(tipo!=="regularizacion"||!/^RNC-\d{6}$/.test(ref))result("datos")
+ if(tipo!=="regularizacion"||!/^RNC-\d{6}$/.test(ref)||ref!==process.env.RENACLI_PAGOS_PILOTO)result("datos")
  const {data:mat,error:matError}=await supabase.from("matriculados").select("id,estado,numero_matricula,fecha_vencimiento,fecha_ultima_acreditacion").eq("numero_matricula",ref).maybeSingle()
  if(matError||!mat||mat.estado!=="vigente"||!mat.fecha_vencimiento)result("referencia")
  order={...order,matriculado_id:mat.id,matricula_snapshot:mat.numero_matricula,vencimiento_snapshot:mat.fecha_vencimiento,acreditacion_snapshot:mat.fecha_ultima_acreditacion}
@@ -49,8 +49,8 @@ async function generarEnlace(form:FormData){
  const id=String(form.get("id")||"")
  if(!/^[0-9a-f-]{36}$/i.test(id))result("datos")
  const supabase=db()
- const {data:o,error}=await supabase.from("renacli_ordenes_pago").select("id,tipo,importe,estado,enlace").eq("id",id).maybeSingle()
- if(error||!o||o.estado!=="pendiente"||o.enlace)result("referencia")
+ const {data:o,error}=await supabase.from("renacli_ordenes_pago").select("id,tipo,importe,estado,enlace,matricula_snapshot").eq("id",id).maybeSingle()
+ if(error||!o||o.tipo!=="regularizacion"||o.matricula_snapshot!==process.env.RENACLI_PAGOS_PILOTO||o.estado!=="pendiente"||o.enlace)result("referencia")
  let orderMP:any
  try{
    const response=await fetch("https://api.mercadopago.com/v1/orders",{
@@ -64,7 +64,7 @@ async function generarEnlace(form:FormData){
  if(save)result("base")
  result("enlace")
 }
-const mensajes:Record<string,string>={deshabilitado:"La integración no está habilitada.",datos:"Revisá los datos y la confirmación administrativa.",referencia:"No se encontró una referencia elegible.",duplicado:"Ya hay una orden abierta para esta referencia.",base:"No se pudo guardar. Revisá la configuración de base de datos.",creado:"Orden guardada. Generá su enlace de pago.",proveedor:"Mercado Pago no devolvió un enlace válido. Revisá la cuenta y reintentá.",enlace:"Enlace generado. Compartilo únicamente con el solicitante correspondiente."}
+const mensajes:Record<string,string>={deshabilitado:"La integración no está habilitada.",datos:"Revisá los datos y la confirmación administrativa.",referencia:"No se encontró una referencia elegible.",duplicado:"Ya existe una orden para esta matrícula y período. Revisá el listado de órdenes.",base:"No se pudo guardar. Revisá la configuración de base de datos.",creado:"Orden guardada. Generá su enlace de pago.",proveedor:"Mercado Pago no devolvió un enlace válido. Revisá la cuenta y reintentá.",enlace:"Enlace generado. Compartilo únicamente con el solicitante correspondiente."}
 const estados:Record<string,string>={pendiente:"Pendiente",pagado:"Pagado · alta por completar",aplicado:"Pago acreditado",revision:"Revisión manual",cancelado:"Cancelado"}
 const money=(value:unknown)=>new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS"}).format(Number(value))
 const fecha=(value:unknown)=>new Date(String(value)).toLocaleString("es-AR",{timeZone:"America/Argentina/Buenos_Aires"})
@@ -86,7 +86,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{resulta
  <label className="grid gap-1 font-semibold">Trámite o matrícula<input required name="referencia" className="rounded-lg border bg-slate-100 p-3" placeholder="Número de trámite o RNC-000000"/></label>
  <label className="grid gap-1 font-semibold">Importe (ARS)<input required name="importe" inputMode="decimal" className="rounded-lg border bg-slate-100 p-3" placeholder="Importe autorizado"/></label>
  </div><label className="flex gap-2"><input type="checkbox" name="validado" required/>Confirmo que este importe corresponde a una matrícula emitida con pago pendiente.</label>
- <p className="text-sm text-slate-600">Primera etapa: registra el pago de una matrícula ya emitida sin alterar su estado ni vencimiento.</p>
+ <p className="text-sm text-slate-600">Primera etapa: cobro piloto de {process.env.RENACLI_PAGOS_PILOTO||"una matrícula ya emitida"} sin alterar su estado ni vencimiento.</p>
  <button disabled={!active||!!error} className="rounded-lg bg-blue-900 px-5 py-3 font-bold text-white disabled:opacity-40">Crear orden</button></form>
  <h2 className="text-xl font-bold">Últimas 100 órdenes</h2>
  {error?<p className="rounded-lg bg-white p-4 text-red-700">No se pudo leer la tabla de pagos. La migración puede estar pendiente.</p>:rows.length===0?<p className="rounded-lg bg-white p-4">Todavía no hay órdenes.</p>:rows.map(o=><article key={o.id} className="space-y-3 rounded-xl border bg-white p-4">
