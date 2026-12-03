@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation"
 
 const secciones = [
   {label:"Matriculados",detalle:"Registro",href:"/administrador",id:"matriculados"},
+  {label:"Pendientes de cierre",detalle:"Altas guiadas",href:"/administrador/pendientes",id:"pendientes"},
   {label:"Pagos",detalle:"Cobros",href:"/administrador/pagos",id:"pagos",economia:true},
   {label:"Contabilidad",detalle:"Caja y socios",href:"/administrador/contabilidad",id:"contabilidad",economia:true},
   {label:"Comprobantes",detalle:"Constancias",href:"/administrador/comprobantes",id:"comprobantes",economia:true},
@@ -44,7 +45,9 @@ export default function SolapasAdmin(){
 
   function solapa(s:typeof secciones[number]){
     const selected=activa===s.id
-    const estilo=s.id==="empresas"
+    const estilo=s.id==="pendientes"
+      ? selected?"border-violet-800 bg-violet-800 text-white":"border-violet-300 bg-violet-100 text-violet-950 hover:bg-violet-200"
+      : s.id==="empresas"
       ? selected?"border-amber-800 bg-amber-700 text-white shadow-[inset_0_3px_0_#fcd34d]":"border-amber-400 bg-amber-100 text-amber-950 hover:bg-amber-200"
       : s.economia
       ? selected?"border-emerald-800 bg-emerald-800 text-white shadow-[inset_0_3px_0_#6ee7b7]":"border-emerald-300 bg-emerald-100 text-emerald-900 hover:bg-emerald-200"
@@ -57,7 +60,7 @@ export default function SolapasAdmin(){
   return <nav aria-label="Secciones de administración" className="sticky top-0 z-30 border-b-2 border-[#0d5689] bg-[#dce7ef] px-2 pt-2 shadow-sm sm:px-4 print:hidden">
     <div className="mx-auto w-full">
       <p className="px-1 pb-1 text-xs font-bold tracking-wide text-slate-600">RENACLI · ADMINISTRACIÓN</p>
-      <div className="grid w-full grid-cols-3 gap-1 pb-0 sm:grid-cols-6 lg:grid-cols-12">
+      <div className="grid w-full grid-cols-3 gap-1 pb-0 sm:grid-cols-6 lg:grid-cols-[repeat(13,minmax(0,1fr))]">
         {secciones.map(solapa)}
       </div>
       {alertas&&(alertas.avisos>0||alertas.demorados>0)&&<div role="status" className="my-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950"><span>{alertas.avisos>0&&`${alertas.avisos} transferencia(s) informada(s) para verificar. `}{alertas.demorados>0&&`${alertas.demorados} pago(s) pendiente(s) hace más de 24 horas. `}Revisión administrativa: no se suspenden automáticamente.</span><a href="/administrador/pagos" className="font-bold underline">Revisar pagos</a></div>}
