@@ -13,6 +13,7 @@ const secciones = [
   {label:"Empresas",detalle:"Instituciones",href:"/administrador/empresas",id:"empresas"},
   {label:"Trámites",detalle:"Notificaciones",href:"/administrador/comunicaciones",id:"comunicaciones",titulo:"Trámites, notificaciones y calificaciones"},
   {label:"Evaluaciones",detalle:"Exámenes",href:"/administrador/evaluaciones",id:"evaluaciones"},
+  {label:"PDF emitidos",detalle:"Verificaciones",href:"/administrador/documentos-pdf",id:"documentos-pdf"},
   {label:"Garantías",detalle:"Instalaciones",href:"/administrador/garantias",id:"garantias"},
   {label:"Publicidad",detalle:"Novedades",href:"/administrador/novedades",id:"novedades"},
   {label:"Respuestas",detalle:"Automáticas",href:"/administrador/respuestas-automaticas",id:"respuestas-automaticas"},
@@ -60,7 +61,7 @@ export default function SolapasAdmin(){
   return <nav aria-label="Secciones de administración" className="sticky top-0 z-30 border-b-2 border-[#0d5689] bg-[#dce7ef] px-2 pt-2 shadow-sm sm:px-4 print:hidden">
     <div className="mx-auto w-full">
       <p className="px-1 pb-1 text-xs font-bold tracking-wide text-slate-600">RENACLI · ADMINISTRACIÓN</p>
-      <div className="grid w-full grid-cols-3 gap-1 pb-0 sm:grid-cols-6 lg:grid-cols-[repeat(13,minmax(0,1fr))]">
+      <div className="grid w-full grid-cols-3 gap-1 pb-0 sm:grid-cols-6 lg:grid-cols-[repeat(14,minmax(0,1fr))]">
         {secciones.map(solapa)}
       </div>
       {alertas&&(alertas.avisos>0||alertas.demorados>0)&&<div role="status" className="my-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950"><span>{alertas.avisos>0&&`${alertas.avisos} transferencia(s) informada(s) para verificar. `}{alertas.demorados>0&&`${alertas.demorados} pago(s) pendiente(s) hace más de 24 horas. `}Revisión administrativa: no se suspenden automáticamente.</span><a href="/administrador/pagos" className="font-bold underline">Revisar pagos</a></div>}
