@@ -81,7 +81,7 @@ export default function ClaveAppTecnico({
 
   async function copiarMensajeInicial(){
     if(!clave||!guardada||pendiente)return
-    try{await navigator.clipboard.writeText(["*RENACLI | Activación de credencial digital*","","Tu matrícula: "+numeroMatricula,"Código de vinculación: "+clave,"","Instalá la aplicación desde:","https://renacli-credencial.vercel.app/instalar","","Ingresá tu matrícula y código de vinculación. Este código es personal; no lo compartas con terceros."].join("\\n").replace(/\\\\n/g,"\n"));setCopiado(true);window.setTimeout(()=>setCopiado(false),1800)}catch{setCopiado(false)}
+    try{await navigator.clipboard.writeText(["*RENACLI | Activación de credencial digital*","","Tu matrícula: "+numeroMatricula,"Código de vinculación: "+clave,"","Instalá la aplicación desde:","https://renacli-credencial.vercel.app/instalar","","Ingresá tu matrícula y código de vinculación. Este código es personal; no lo compartas con terceros."].join("\n"));setCopiado(true);window.setTimeout(()=>setCopiado(false),1800)}catch{setCopiado(false)}
   }
 
   return (
@@ -114,7 +114,7 @@ export default function ClaveAppTecnico({
           fontWeight: "bold",
         }}
       >
-        {reemplazo ? "Reemplazar clave" : "Generar clave inicial"}
+        {soloInicial&&reemplazo ? "Clave inicial registrada" : reemplazo ? "Reemplazar clave" : "Generar clave inicial"}
       </p>
 
       <p
