@@ -2059,6 +2059,7 @@ export default async function AdministradorPage({
         "matriculado_id",
         idsResultados
       )
+      .or("activo.eq.true,verificado_en.not.is.null")
       .order("generado_en", {
         ascending: false,
       })
