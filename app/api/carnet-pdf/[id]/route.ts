@@ -248,17 +248,21 @@ export async function GET(
   { params }: RouteProps,
 ) {
   try {
-    const autorizado = await adminAutorizado()
-
-    if (!autorizado) {
-      return NextResponse.json(
-        { error: "No autorizado." },
-        { status: 401 },
-      )
-    }
-
     const { id } = await params
     const matriculadoId = Number(id)
+    const query = new URL(request.url).searchParams
+    const automatico = query.get("auto") === "1"
+    const anterior = query.get("anterior") || null
+    const secret = process.env.SUPABASE_SECRET_KEY
+    const instante = request.headers.get("x-renacli-pdf-time") || ""
+    const firma = request.headers.get("x-renacli-pdf-signature") || ""
+    const autorizadoAuto = automatico && !!secret && /^\d{13}$/.test(instante) &&
+      Math.abs(Date.now()-Number(instante))<60000 && /^[a-f0-9]{64}$/.test(firma) &&
+      (!anterior || /^RPDF-[A-F0-9]{16}$/.test(anterior)) &&
+      timingSafeEqual(Buffer.from(firma,"hex"),createHmac("sha256",secret).update("renacli-pdf-auto:"+matriculadoId+":"+instante+":"+(anterior||"")).digest())
+    if(automatico?!autorizadoAuto:!await adminAutorizado()){
+      return NextResponse.json({error:"No autorizado."},{status:401})
+    }
 
     if (!Number.isInteger(matriculadoId) || matriculadoId <= 0) {
       return NextResponse.json(
@@ -275,7 +279,7 @@ export async function GET(
     } = await supabase
       .from("matriculados")
       .select(
-        "id, numero_matricula, apellido_nombre, localidad, provincia, especialidad, telefono, foto_url, fecha_emision, fecha_ultima_acreditacion, fecha_vencimiento, estado, categoria_tecnica",
+        "id, numero_matricula, apellido_nombre, localidad, provincia, especialidad, telefono, foto_url, fecha_emision, fecha_ultima_acreditacion, fecha_vencimiento, estado, categoria_tecnica, acepta_reglamento, acepta_privacidad, fecha_aceptacion_terminos, version_reglamento, version_privacidad",
       )
       .eq("id", matriculadoId)
       .maybeSingle()
@@ -289,6 +293,22 @@ export async function GET(
         { error: "Matriculado no encontrado." },
         { status: 404 },
       )
+    }
+
+    async function entregarGuardado(ruta:string,codigo:string){
+      const {data,error}=await supabase.storage.from("credenciales-pdf").download(ruta)
+      if(error||!data)return NextResponse.json({error:"No se pudo recuperar el PDF registrado."},{status:503})
+      return new NextResponse(Buffer.from(await data.arrayBuffer()),{headers:{"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="Credencial-RENACLI-'+codigo+'.pdf"',"Cache-Control":"private, no-store","X-RENACLI-Document-Code":codigo}})
+    }
+    if(automatico){
+      const hoy=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Argentina/Buenos_Aires",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())
+      if(matriculado.estado!=="vigente"||!matriculado.fecha_vencimiento||matriculado.fecha_vencimiento<hoy||!matriculado.acepta_reglamento||!matriculado.acepta_privacidad||!matriculado.fecha_aceptacion_terminos||matriculado.version_reglamento!=="1.1"||matriculado.version_privacidad!=="1.0")return NextResponse.json({error:"La matrícula debe estar vigente y los términos aceptados."},{status:403})
+      const {data,error}=await supabase.rpc("renacli_pdf_disponibilidad",{p_id:matriculadoId})
+      if(error)return NextResponse.json({error:"No se pudo consultar el documento."},{status:503})
+      const actual=data?.[0]
+      if(actual&&!actual.verificado&&actual.ruta)return entregarGuardado(actual.ruta,actual.codigo)
+      if(actual?.verificado&&anterior!==actual.codigo)return NextResponse.json({error:"El PDF ya fue verificado. Solicitá uno nuevo.",estado:"verificada"},{status:409})
+      if(!actual&&anterior)return NextResponse.json({error:"Actualizá el estado de tu credencial."},{status:409})
     }
 
     const {
@@ -320,7 +340,7 @@ export async function GET(
     ).replace(/\/$/, "")
 
     const guardarSolicitud =
-      new URL(request.url).searchParams.get("solicitud") === "1"
+      !automatico && query.get("solicitud") === "1"
 
     if (guardarSolicitud) {
       const { data: solicitud, error: errorSolicitud } = await supabase
@@ -847,6 +867,23 @@ export async function GET(
     )
 
     const pdfBytes = await pdf.save()
+    if(automatico){
+      const ruta="documentos/"+matriculado.id+"/"+codigoDocumento+".pdf"
+      const {error:subida}=await supabase.storage.from("credenciales-pdf").upload(ruta,Buffer.from(pdfBytes),{contentType:"application/pdf",cacheControl:"0",upsert:false})
+      if(subida)return NextResponse.json({error:"No se pudo guardar el documento."},{status:503})
+      const {data:resultado,error:registro}=await supabase.rpc("renacli_registrar_pdf_automatico",{p_id:matriculado.id,p_codigo:codigoDocumento,p_matricula:matriculado.numero_matricula,p_nombre:matriculado.apellido_nombre||"Sin nombre",p_emision:fechaEmisionCredencial||null,p_vencimiento:matriculado.fecha_vencimiento,p_categoria:categoriaTecnica,p_qr:codigo,p_firma:firmaCompleta,p_generado:generadoEnIso,p_ruta:ruta,p_anterior:anterior})
+      if(registro){
+        // If the RPC response was lost, do not delete bytes that may already be registered.
+        return NextResponse.json({error:"No se pudo confirmar el registro. Volvé a consultar."},{status:503})
+      }
+      if(resultado===codigoDocumento)return new NextResponse(Buffer.from(pdfBytes),{headers:{"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="Credencial-RENACLI-'+codigoDocumento+'.pdf"',"Cache-Control":"private, no-store","X-RENACLI-Document-Code":codigoDocumento}})
+      await supabase.storage.from("credenciales-pdf").remove([ruta])
+      if(typeof resultado==="string"&&/^RPDF-[A-F0-9]{16}$/.test(resultado)){
+        const {data:d}=await supabase.from("documentos_pdf_renacli").select("pdf_path").eq("matriculado_id",matriculadoId).eq("codigo_documento",resultado).eq("activo",true).is("verificado_en",null).maybeSingle()
+        if(d?.pdf_path)return entregarGuardado(d.pdf_path,resultado)
+      }
+      return NextResponse.json({error:"El estado del documento cambió. Actualizá la credencial."},{status:409})
+    }
 
     /*
       Registramos cada PDF emitido antes de entregarlo.
@@ -889,12 +926,11 @@ export async function GET(
     }
 
     /*
-      Guardamos una única copia privada del PDF vigente para Administración.
-      Siempre usa la misma ruta por técnico, por lo que un PDF nuevo reemplaza
-      al anterior sin acumular archivos.
+      Guardamos una copia privada e independiente por código de documento.
+      Nunca sobrescribimos un PDF anterior.
     */
     const pdfPathAdministrador =
-      `administrador/${matriculado.id}/vigente.pdf`
+      `documentos/${matriculado.id}/${codigoDocumento}.pdf`
 
     const {
       error: errorUploadAdministrador,
@@ -906,7 +942,7 @@ export async function GET(
         {
           contentType: "application/pdf",
           cacheControl: "0",
-          upsert: true,
+          upsert: false,
         },
       )
 
