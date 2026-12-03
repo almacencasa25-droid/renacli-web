@@ -1,10 +1,14 @@
 import Link from "next/link"
+import {redirect} from "next/navigation"
+export const dynamic="force-dynamic"
+export const metadata={title:"Verificación de documento RENACLI",robots:{index:false,follow:false}}
 import { createClient } from "@supabase/supabase-js"
 
 type PageProps = {
   params: Promise<{
     codigo: string
   }>
+  searchParams: Promise<{resultado?:string}>
 }
 
 type DocumentoVerificado = {
@@ -76,10 +80,20 @@ function formatearCategoria(
   }
 }
 
+async function registrarVerificacion(codigo:string,f:FormData){
+ "use server"
+ const base="/verificar-documento/"+encodeURIComponent(codigo)
+ if(!/^RPDF-[A-F0-9]{16}$/.test(codigo))redirect("/")
+ const entidad=String(f.get("entidad")||"").trim(),persona=String(f.get("persona")||"").trim()
+ if(entidad.length<3||entidad.length>150||persona.length<3||persona.length>120||f.get("confirmar")!=="on")redirect(base+"?resultado=datos")
+ const {data,error}=await obtenerSupabaseServidor().rpc("renacli_registrar_verificacion_pdf",{p_codigo:codigo,p_entidad:entidad,p_persona:persona})
+ redirect(base+"?resultado="+(error?"error":encodeURIComponent(String(data))))
+}
 export default async function VerificarDocumentoPage({
-  params,
+  params,searchParams,
 }: PageProps) {
   const { codigo } = await params
+  const {resultado}=await searchParams
   const codigoNormalizado = decodeURIComponent(codigo)
     .trim()
     .toUpperCase()
@@ -234,6 +248,8 @@ export default async function VerificarDocumentoPage({
 
   const documentoActivo =
     documento.activo === true
+  const {data:registro,error:errorRegistro}=await supabase.from("documentos_pdf_renacli").select("verificado_en").eq("codigo_documento",codigoNormalizado).maybeSingle()
+  const yaVerificado=!!registro?.verificado_en
 
   const categoria =
     formatearCategoria(
@@ -398,6 +414,20 @@ export default async function VerificarDocumentoPage({
             />
           </div>
 
+          {documentoActivo&&!errorRegistro&&registro&&<section style={{marginTop:24,border:"1px solid #bfdbfe",background:"#eff6ff",borderRadius:12,padding:18}}>
+            <h3 style={{margin:"0 0 10px",color:"#1e40af"}}>Registro de verificación institucional</h3>
+            {yaVerificado?<div role="status" style={{color:"#166534",fontWeight:700}}>Verificación registrada el {formatearFechaHora(registro.verificado_en)}. Este código ya fue asignado a una verificación. Los datos declarados se conservan en Administración de RENACLI.</div>:<>
+              <p style={{fontSize:14,lineHeight:1.5}}>Si recibiste este PDF para una empresa, institución o trámite, registrá quién lo está verificando. El código quedará asociado a esa entidad y el técnico podrá emitir otro documento. Consultar esta página sin confirmar no consume el PDF.</p>
+              <form action={registrarVerificacion.bind(null,codigoNormalizado)} style={{display:"grid",gap:12}}>
+                <label style={{fontSize:14,fontWeight:700}}>Empresa, institución o entidad<input name="entidad" required minLength={3} maxLength={150} placeholder="Nombre de la entidad" style={{width:"100%",boxSizing:"border-box",marginTop:5,padding:12,border:"1px solid #94a3b8",borderRadius:8,background:"white"}}/></label>
+                <label style={{fontSize:14,fontWeight:700}}>Nombre y apellido de quien verifica<input name="persona" required minLength={3} maxLength={120} placeholder="Nombre y apellido" style={{width:"100%",boxSizing:"border-box",marginTop:5,padding:12,border:"1px solid #94a3b8",borderRadius:8,background:"white"}}/></label>
+                <label style={{display:"flex",alignItems:"start",gap:8,fontSize:13}}><input type="checkbox" name="confirmar" required/> Confirmo que recibí este PDF y autorizo a RENACLI a registrar los datos declarados, el código y la fecha de esta verificación para su trazabilidad.</label>
+                <button style={{border:0,borderRadius:9,background:"#0d5689",color:"white",padding:12,fontWeight:700}}>Registrar verificación del documento</button>
+              </form>
+              {resultado&&<p role="status" style={{color:"#991b1b",fontSize:13}}>{resultado==="datos"?"Completá los datos y la confirmación.":resultado==="invalido"?"El documento no corresponde a una matrícula vigente y actual; no se registró la verificación.":"No se pudo registrar la verificación. Volvé a consultar."}</p>}
+              <p style={{fontSize:12,color:"#475569",marginBottom:0}}>Los datos de identidad son declarados por quien completa el formulario; RENACLI no certifica su identidad ni representación de la entidad.</p>
+            </>}
+          </section>}
           {!documentoActivo ? (
             <div
               style={{
