@@ -1552,11 +1552,12 @@ export default async function ComunicacionesPage({
         ) : (
           <section id="notificaciones">
             <section id="solicitudes-pdf" style={{ scrollMarginTop: "20px" }}>
-              <h3 style={tituloSeccion}>Solicitudes de credencial PDF</h3>
+              <h3 style={tituloSeccion}>Documentos PDF de acreditación</h3>
+              <p style={textoAyuda}>La credencial digital permite descargar el PDF sin aprobación. Cuando una entidad registra su verificación, se habilita otro código.</p>
+              <a href="/administrador/documentos-pdf" style={{display:"inline-block",padding:"12px 16px",borderRadius:9,background:"#0d5689",color:"white",fontWeight:700,marginBottom:16}}>Ver historial de PDF y verificaciones</a>
+              <details style={{marginBottom:22}}><summary style={{cursor:"pointer",fontWeight:700}}>Solicitudes del sistema anterior (archivo)</summary>
               <p style={textoAyuda}>
-                Solicitudes realizadas desde la credencial digital. RENACLI
-                genera el documento solamente después de la aprobación del
-                administrador.
+                Registros anteriores a la emisión automática. No es necesario aprobar documentos nuevos desde esta sección.
               </p>
 
               <div
@@ -1670,6 +1671,7 @@ export default async function ComunicacionesPage({
                   </div>
                 </details>
               )}
+              </details>
             </section>
 
             <h3 style={tituloSeccion}>Trámites pendientes</h3>
