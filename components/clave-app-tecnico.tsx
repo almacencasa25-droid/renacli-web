@@ -11,6 +11,7 @@ type Props = {
   matriculadoId: number
   numeroMatricula: string
   estadoAcceso: "error" | "sin_clave" | "deshabilitada" | "vinculado" | "sin_vincular"
+  soloInicial?: boolean
   action: (
     estadoAnterior: EstadoClave,
     formData: FormData
@@ -40,6 +41,7 @@ export default function ClaveAppTecnico({
   numeroMatricula,
   estadoAcceso,
   action,
+  soloInicial = false,
 }: Props) {
   const [clave, setClave] = useState("")
   const [copiado, setCopiado] = useState(false)
@@ -54,9 +56,11 @@ export default function ClaveAppTecnico({
   },estadoInicial)
   const estadoActual=yaGuardada?"sin_vincular":estadoAcceso
   const reemplazo=!["sin_clave","error"].includes(estadoActual)
+  const noGenerar=soloInicial&&reemplazo
   const textoEstado={error:"No se pudo consultar el acceso",sin_clave:"Sin clave registrada",deshabilitada:"Acceso deshabilitado",vinculado:"Teléfono vinculado",sin_vincular:"Clave registrada · pendiente de vinculación"}[estadoActual]
 
   function nuevaClave() {
+    if(noGenerar)return
     setGuardada(false)
     setConfirmar(false)
     setClave(generarClaveSegura())
@@ -73,6 +77,11 @@ export default function ClaveAppTecnico({
     } catch {
       setCopiado(false)
     }
+  }
+
+  async function copiarMensajeInicial(){
+    if(!clave||!guardada||pendiente)return
+    try{await navigator.clipboard.writeText(["*RENACLI | Activación de credencial digital*","","Tu matrícula: "+numeroMatricula,"Código de vinculación: "+clave,"","Instalá la aplicación desde:","https://renacli-credencial.vercel.app/instalar","","Ingresá tu matrícula y código de vinculación. Este código es personal; no lo compartas con terceros."].join("\\n").replace(/\\\\n/g,"\n"));setCopiado(true);window.setTimeout(()=>setCopiado(false),1800)}catch{setCopiado(false)}
   }
 
   return (
@@ -165,7 +174,7 @@ export default function ClaveAppTecnico({
           <button
             type="button"
             onClick={nuevaClave}
-            disabled={pendiente || estadoAcceso==="error"}
+            disabled={pendiente || estadoAcceso==="error" || noGenerar}
             style={{
               border: "1px solid #2563eb",
               borderRadius: "9px",
@@ -197,10 +206,11 @@ export default function ClaveAppTecnico({
           </button>
         </div>
 
+        {soloInicial&&guardada&&<button type="button" onClick={copiarMensajeInicial} style={{marginTop:10,padding:"10px 14px",background:"#0f766e",color:"white",border:0,borderRadius:8,fontWeight:700}}>Copiar mensaje de activación para WhatsApp</button>}
         {reemplazo && clave && !guardada && <label style={{display:"flex",alignItems:"center",gap:8,marginTop:12,fontWeight:700,color:"#9a3412",fontSize:13}}><input name="confirmar_reemplazo" type="checkbox" checked={confirmar} onChange={e=>setConfirmar(e.target.checked)} disabled={pendiente} required/>Confirmo el reemplazo de la clave y la desvinculación del teléfono anterior.</label>}
         <button
           type="submit"
-          disabled={!clave || pendiente || guardada || estadoAcceso==="error" || (reemplazo&&!confirmar)}
+          disabled={!clave || pendiente || guardada || estadoAcceso==="error" || noGenerar || (reemplazo&&!confirmar)}
           style={{
             marginTop: "12px",
             border: 0,
