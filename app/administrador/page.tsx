@@ -560,33 +560,13 @@ async function crearMatriculado(formData: FormData) {
     )
   }
 
-  const {
-    data: rncDisponibles,
-    error: errorDisponibles,
-  } = await supabase.rpc(
-    "contar_rnc_disponibles"
-  )
-
-  if (errorDisponibles) {
-    console.error(
-      "[RENACLI] Error contando RNC disponibles:",
-      errorDisponibles
-    )
-
-    redirect(
-      `/administrador?creado=1&rnc=${encodeURIComponent(
-        String(numeroRnc)
-      )}`
-    )
+  const {error: errorSeguimiento}=await supabase.from("renacli_altas_seguimiento").upsert({matriculado_id:data.id,matricula:String(numeroRnc),vencimiento:fechaVencimiento},{onConflict:"matriculado_id,vencimiento",ignoreDuplicates:true})
+  if(errorSeguimiento){
+    console.error("[RENACLI] Alta creada, no se registró seguimiento:",errorSeguimiento.code)
+    redirect("/administrador/pendientes?id="+data.id+"&resultado=seguimiento")
   }
-
-  redirect(
-    `/administrador?creado=1&rnc=${encodeURIComponent(
-      String(numeroRnc)
-    )}&disponibles=${encodeURIComponent(
-      String(rncDisponibles)
-    )}`
-  )
+  const {data:rncDisponibles}=await supabase.rpc("contar_rnc_disponibles")
+  redirect("/administrador/pendientes?id="+data.id+"&resultado=registrado"+(rncDisponibles!=null?"&disponibles="+encodeURIComponent(String(rncDisponibles)):""))
 }
 
 
@@ -1749,6 +1729,7 @@ function EstadoPagoMatriculado({m,pago,error,q="",listado=""}:{m:MatriculadoAdmi
     <span style={{display:"inline-flex",padding:"6px 11px",borderRadius:8,fontSize:12,fontWeight:800,background:estilo.fondo,color:estilo.color}}>{estilo.texto}</span>
     {vence&&<span style={{fontSize:12,color:"#475569"}}>Período hasta {formatearFecha(vence)}</span>}
     {pago?.estado==="bonificado"&&pago.detalle&&<span style={{fontSize:12,color:"#475569",overflowWrap:"anywhere"}}>Motivo: {pago.detalle}</span>}
+    {m.numero_matricula&&<a href={"/administrador/pendientes?id="+m.id} style={{fontWeight:700,color:"#0d5689",fontSize:13}}>Seguimiento de matriculación</a>}
     {pago?.estado==="pendiente"&&<a href="/administrador/pagos" style={{fontWeight:700,color:"#0d5689",fontSize:13}}>Ver gestión de pagos</a>}
     {elegible&&<details style={{width:"100%",maxWidth:320}}>
       <summary style={{cursor:"pointer",color:"#1d4ed8",fontWeight:700,fontSize:13}}>Bonificar {renovado?"renovación":"matriculación"}</summary>
