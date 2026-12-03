@@ -1,5 +1,6 @@
 "use client"
 
+import {useEffect,useState} from "react"
 import { usePathname, useSearchParams } from "next/navigation"
 
 const secciones = [
@@ -20,6 +21,21 @@ const secciones = [
 export default function SolapasAdmin(){
   const pathname=usePathname()
   const params=useSearchParams()
+  const [alertas,setAlertas]=useState<{avisos:number;demorados:number}|null>(null)
+  const [errorAlertas,setErrorAlertas]=useState(false)
+  useEffect(()=>{
+    let activo=true,consultando=false
+    async function consultar(){
+      if(!activo||consultando||document.visibilityState!=="visible")return
+      consultando=true
+      try{const r=await fetch("/administrador/pagos/alertas",{cache:"no-store"});if(!r.ok)throw Error("No disponible");const d=await r.json();if(d.ok!==true||!Number.isInteger(d.avisos)||!Number.isInteger(d.demorados))throw Error("No disponible");if(activo){setAlertas(d);setErrorAlertas(false)}}catch{if(activo)setErrorAlertas(true)}finally{consultando=false}
+    }
+    void consultar()
+    const timer=window.setInterval(consultar,30000)
+    document.addEventListener("visibilitychange",consultar)
+    window.addEventListener("focus",consultar)
+    return ()=>{activo=false;window.clearInterval(timer);document.removeEventListener("visibilitychange",consultar);window.removeEventListener("focus",consultar)}
+  },[])
   const raiz=pathname==="/administrador"||pathname==="/administrador/"
   const config=raiz&&(params.get("seccion")==="configuracion"||["config_guardada","config_error","logo_guardado","logo_error","icono_guardado","icono_error"].some(k=>params.has(k)))
   const segmento=pathname.split("/")[2]
@@ -44,6 +60,8 @@ export default function SolapasAdmin(){
       <div className="grid w-full grid-cols-3 gap-1 pb-0 sm:grid-cols-6 lg:grid-cols-12">
         {secciones.map(solapa)}
       </div>
+      {alertas&&(alertas.avisos>0||alertas.demorados>0)&&<div role="status" className="my-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950"><span>{alertas.avisos>0&&`${alertas.avisos} transferencia(s) informada(s) para verificar. `}{alertas.demorados>0&&`${alertas.demorados} pago(s) pendiente(s) hace más de 24 horas. `}Revisión administrativa: no se suspenden automáticamente.</span><a href="/administrador/pagos" className="font-bold underline">Revisar pagos</a></div>}
+      {errorAlertas&&<p role="status" className="py-1 text-xs text-slate-700">No se pudo actualizar el control de alertas de pagos.</p>}
     </div>
   </nav>
 }
