@@ -1,5 +1,6 @@
 import { cookies } from "next/headers"
 import EnlacePago from "./enlace-pago"
+import OtroMedio from "./otro-medio"
 import ActualizarPagos from "./actualizar-pagos"
 import { redirect } from "next/navigation"
 import { createHash,timingSafeEqual } from "node:crypto"
@@ -75,9 +76,10 @@ const mensajes:Record<string,string>={valor:"Configurá el precio en Valores o i
 const estados:Record<string,string>={pendiente:"Pendiente",pagado:"Pagado · alta por completar",aplicado:"Pago acreditado",revision:"Revisión manual",cancelado:"Cancelado",bonificado:"Bonificado · 100%",pagado_manual:"Pagado · confirmado por administración"}
 const money=(value:unknown)=>new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS"}).format(Number(value))
 const fecha=(value:unknown)=>new Date(String(value)).toLocaleString("es-AR",{timeZone:"America/Argentina/Buenos_Aires"})
-export default async function Page({searchParams}:{searchParams:Promise<{resultado?:string}>}){
+export default async function Page({searchParams}:{searchParams:Promise<{resultado?:string;otro?:string;matricula?:string}>}){
  await auth()
- const {resultado}=await searchParams
+ const {resultado,otro,matricula}=await searchParams
+ const referencia=typeof matricula==="string"&&/^RNC-\d{6}$/.test(matricula)?matricula:""
  const active=enabled()
  const supabase=db()
  const campos="id,tipo,consulta_id,matriculado_id,matricula_snapshot,acreditacion_snapshot,importe,estado,estado_proveedor,pago_id,orden_mp_id,enlace,detalle,creado_en,pagado_en,canal_pago,transferencia_aviso_en"
@@ -109,20 +111,22 @@ export default async function Page({searchParams}:{searchParams:Promise<{resulta
  }
  return <main className="min-h-screen bg-slate-100 p-4 text-slate-900 sm:p-8"><div className="mx-auto max-w-6xl space-y-5">
  <a href="/administrador" className="font-semibold text-blue-800 underline">Volver al administrador</a>
- <header className="rounded-xl bg-[#1b3a6b] p-6 text-white"><p>RENACLI · Administración</p><h1 className="text-2xl font-bold">Gestión de pagos</h1><p className="mt-2 text-sm">Mercado Pago · Confirmación de acreditaciones de matrículas emitidas.</p></header>
- <a href={BASE+"/transferencias"} className="inline-block rounded-lg bg-teal-700 px-5 py-3 font-bold text-white hover:bg-teal-800">Transferencias directas ({pendientes.filter(o=>o.canal_pago==="transferencia"&&o.transferencia_aviso_en).length} avisos para verificar)</a>
- {!active&&<div className="rounded-lg border border-amber-400 bg-amber-50 p-4 text-amber-900">Integración deshabilitada. Faltan las credenciales o la autorización de activación. No se generan cobros.</div>}
+ <header className="rounded-xl bg-[#1b3a6b] p-6 text-white"><p>RENACLI · Administración</p><h1 className="text-2xl font-bold">Gestión de pagos</h1><p className="mt-2 text-sm">Transferencias directas · Acreditación manual tras verificar el dinero recibido.</p></header>
+ <section className="space-y-3 rounded-xl border-2 border-teal-300 bg-teal-50 p-5"><h2 className="text-xl font-bold text-teal-900">Transferencia bancaria · Medio principal</h2><p className="text-sm text-teal-900">Generá la solicitud y acreditá manualmente una vez que hayas comprobado el ingreso real en tu cuenta.</p><a href={BASE+"/transferencias"+(referencia?"?matricula="+encodeURIComponent(referencia):"")} className="inline-block rounded-lg bg-teal-700 px-5 py-3 font-bold text-white hover:bg-teal-800">Gestionar transferencias ({pendientes.filter(o=>o.canal_pago==="transferencia"&&o.transferencia_aviso_en).length} avisos para verificar)</a></section>
  {resultado&&mensajes[resultado]&&<p className="rounded-lg border bg-white p-4" role="status">{mensajes[resultado]}</p>}
+ <OtroMedio inicial={otro==="1"||!!resultado}>
+ {!active&&<div className="rounded-lg border border-amber-400 bg-amber-50 p-4 text-amber-900">Integración deshabilitada. Faltan las credenciales o la autorización de activación. No se generan cobros.</div>}
  <form action={crearOrden} className="space-y-4 rounded-xl border bg-white p-5">
- <h2 className="text-lg font-bold">Nueva orden de cobro</h2>
+ <h2 className="text-lg font-bold">Link de pago · Mercado Pago</h2><p className="text-sm text-slate-600">La notificación y acreditación automática existente se mantienen para los links habilitados.</p>
  <div className="grid gap-3 sm:grid-cols-3">
  <label className="grid gap-1 font-semibold">Concepto<select name="tipo" className="rounded-lg border bg-slate-100 p-3"><option value="regularizacion">Pago de matrícula ya emitida</option></select></label>
- <label className="grid gap-1 font-semibold">Trámite o matrícula<input required name="referencia" className="rounded-lg border bg-slate-100 p-3" placeholder="Número de trámite o RNC-000000"/></label>
+ <label className="grid gap-1 font-semibold">Trámite o matrícula<input required name="referencia" defaultValue={referencia} className="rounded-lg border bg-slate-100 p-3" placeholder="Número de trámite o RNC-000000"/></label>
  <label className="grid gap-1 font-semibold">Importe (ARS)<input name="importe" inputMode="decimal" className="rounded-lg border bg-slate-100 p-3" placeholder="Automático según Valores"/></label>
  </div><label className="flex gap-2"><input type="checkbox" name="validado" required/>Confirmo que este importe corresponde a una matrícula emitida con pago pendiente.</label>
  <p className="text-sm text-slate-600">Dejá el importe vacío para aplicar automáticamente la tarifa y el descuento de <a href="/administrador/valores" className="font-semibold text-blue-800 underline">Valores</a>, o ingresá un importe autorizado para el caso particular.</p>
  <p className="text-sm text-slate-600">Primera etapa: cobro piloto de {process.env.RENACLI_PAGOS_PILOTO||"una matrícula ya emitida"} sin alterar su estado ni vencimiento.</p>
  <button disabled={!active||!!error} className="rounded-lg bg-blue-900 px-5 py-3 font-bold text-white disabled:opacity-40">Crear orden</button></form>
+ </OtroMedio>
  <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-bold">Órdenes de cobro</h2><ActualizarPagos/></div>
  {errorTitulares&&<p className="rounded-lg border bg-amber-50 p-3 text-amber-900">No se pudieron consultar los titulares. Verificá la matrícula antes de compartir un enlace.</p>}
  {error?<p className="rounded-lg bg-white p-4 text-red-700">No se pudo leer la tabla de pagos. La migración puede estar pendiente.</p>:grupos.map(g=><section key={g.titulo} className="space-y-3"><h3 className={"border-b border-slate-300 pb-2 text-lg font-bold "+g.color}>{g.titulo} ({g.filas.length})</h3>{g.filas.length===0?<p className="rounded-lg bg-white p-3 text-sm text-slate-600">{g.vacio}</p>:g.filas.map(o=><article key={o.id} className="space-y-3 rounded-xl border bg-white p-4">
@@ -131,6 +135,6 @@ export default async function Page({searchParams}:{searchParams:Promise<{resulta
  {o.detalle&&<p className="text-sm">{o.detalle}</p>}{o.pago_id&&<p className="text-sm">Operación MP: {o.pago_id} · {o.estado_proveedor}</p>}
  {o.orden_mp_id&&<a href={BASE+"/verificar?id="+encodeURIComponent(o.id)} className="inline-block rounded-lg border border-blue-300 bg-blue-50 px-3 py-2 font-bold text-blue-800">Verificar en Mercado Pago</a>}
  {o.canal_pago==="transferencia"&&<p className="rounded bg-teal-50 p-3 font-semibold text-teal-900">{o.estado==="pagado_manual"?"✓ Transferencia confirmada":o.transferencia_aviso_en?"Aviso de transferencia recibido · verificar ingreso":"Transferencia directa"} · <a href={BASE+"/transferencias"} className="underline">Gestionar</a></p>}
- {o.canal_pago!=="transferencia"&&o.estado==="pendiente"&&(validLink(o.enlace)?<EnlacePago key={o.enlace} enlace={o.enlace} matricula={o.matricula_snapshot || undefined} importe={money(o.importe)} titular={titularOrden(o)} concepto={conceptoOrden(o)}/>:<form action={generarEnlace}><input type="hidden" name="id" value={o.id}/><button disabled={!active} className="rounded-lg bg-emerald-700 px-4 py-2 font-bold text-white disabled:opacity-40">Generar enlace de pago</button></form>)}
+ {o.canal_pago==="link"&&o.estado==="pendiente"&&<OtroMedio inicial={resultado==="creado"||resultado==="enlace"} etiqueta="Otro medio de pago · Link Mercado Pago">{validLink(o.enlace)?<EnlacePago key={o.enlace} enlace={o.enlace} matricula={o.matricula_snapshot || undefined} importe={money(o.importe)} titular={titularOrden(o)} concepto={conceptoOrden(o)}/>:<form action={generarEnlace}><input type="hidden" name="id" value={o.id}/><button disabled={!active} className="rounded-lg bg-emerald-700 px-4 py-2 font-bold text-white disabled:opacity-40">Generar enlace de pago</button></form>}</OtroMedio>}
  </article>)}</section>)}<p className="text-xs text-slate-500">Se consultan todos los pendientes y las últimas 100 operaciones finalizadas. Los estados se actualizan periódicamente mientras la página está visible.</p></div></main>
 }
