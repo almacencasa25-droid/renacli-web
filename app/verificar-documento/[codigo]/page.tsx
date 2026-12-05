@@ -208,7 +208,8 @@ export default async function VerificarDocumentoPage({
               }}
             >
               El código consultado no figura entre los documentos PDF
-              registrados como emitidos por RENACLI.
+              registrados como emitidos por RENACLI. No lo aceptes como acreditación sin consultar a RENACLI.{" "}
+              <Link href="/#contacto" style={{color:"#0d5689",fontWeight:"bold",textDecoration:"underline"}}>Informar una discrepancia</Link>.
             </p>
 
             <div
@@ -457,10 +458,9 @@ export default async function VerificarDocumentoPage({
               lineHeight: 1.55,
             }}
           >
-            Esta verificación confirma que el código consultado
-            corresponde a un PDF registrado por RENACLI. La vigencia
-            actual de la matrícula debe verificarse por separado en el
-            verificador de matrícula.
+            <strong>Esta consulta verifica el código registrado, no la integridad de una imagen o copia del PDF.</strong>{" "}
+            Compará el código RPDF, la matrícula, la categoría y las fechas con el documento original. Un QR o código válido puede copiarse a un documento alterado. Si hay diferencias, no lo aceptes como acreditación de RENACLI. La vigencia actual de la matrícula debe comprobarse por separado.{" "}
+            <Link href="/#contacto" style={{color:"#0d5689",fontWeight:"bold",textDecoration:"underline"}}>Informar una discrepancia a RENACLI</Link>.
           </div>
 
           <div
