@@ -62,6 +62,26 @@ async function convertirFoto(file:File){
 }
 export default function GarantiasApp(){
  const [tecnico,setTecnico]=useState<Tecnico|null>(null),[historial,setHistorial]=useState<Certificado[]>([]),[matricula,setMatricula]=useState(""),[dni,setDni]=useState("")
+ type Declaracion={ok:boolean;aceptado:boolean;version:string;texto:string}
+ const [decl,setDecl]=useState<{matricula:string;datos:Declaracion}|null>(null),[declError,setDeclError]=useState(""),[declCheck,setDeclCheck]=useState(false),[declBusy,setDeclBusy]=useState(false),[declRetry,setDeclRetry]=useState(0)
+ const declMatricula=tecnico?.matricula||""
+ useEffect(()=>{
+  setDecl(null);setDeclCheck(false);setDeclError("")
+  if(!declMatricula)return
+  let activo=true
+  fetch("/api/garantias/declaracion-documental",{cache:"no-store",credentials:"same-origin"}).then(async r=>{const d=await r.json() as Declaracion;if(!r.ok||!d.ok)throw Error();if(activo)setDecl({matricula:declMatricula,datos:d})}).catch(()=>{if(activo)setDeclError("No se pudo consultar la declaración. Reintentá.")})
+  return()=>{activo=false}
+ },[declMatricula,declRetry])
+ async function aceptarDeclaracion(){
+  if(!declCheck||!decl||decl.matricula!==declMatricula||declBusy)return
+  setDeclBusy(true);setDeclError("")
+  try{
+   const r=await fetch("/api/garantias/declaracion-documental",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({acepto:true,version:decl.datos.version,texto:decl.datos.texto})})
+   const d=await r.json() as Declaracion;if(!r.ok||!d.ok||!d.aceptado)throw Error()
+   setDecl({matricula:declMatricula,datos:d})
+  }catch{setDeclError("No se registró tu aceptación. Reintentá.")}
+  finally{setDeclBusy(false)}
+ }
  const [cargando,setCargando]=useState(true),[ocupado,setOcupado]=useState(false),[error,setError]=useState(""),[aviso,setAviso]=useState("")
  const [modo,setModo]=useState<"inicio"|"digital"|"manual"|"historial">("inicio"),[datos,setDatos]=useState<Record<string,string>>({}),[checks,setChecks]=useState<string[]>(controles.map(()=>""))
  const [filtroEstado,setFiltroEstado]=useState<"vigentes"|"vencidos"|"pendientes"|"anulados">("vigentes"),[buscar,setBuscar]=useState(""),[pagina,setPagina]=useState(1),[total,setTotal]=useState(0),[cargandoHistorial,setCargandoHistorial]=useState(false),[errorHistorial,setErrorHistorial]=useState(""),[reintentar,setReintentar]=useState(0)
@@ -125,6 +145,10 @@ export default function GarantiasApp(){
  function guardarDigital(e:FormEvent){e.preventDefault();void ejecutar(async()=>{if(!firmaT||!firmaC)throw new Error("Se requieren las dos firmas");const d=await api({accion:"digital",datos:{...datos,controles:checks},fechaInstalacion,firmaTecnico:firmaT,firmaCliente:firmaC,confirmado});if(guardarFirma&&tecnico){try{localStorage.setItem("renacli-firma-"+tecnico.firmaId,firmaT);setFirmaGuardada(firmaT)}catch{}}actualizar(d.certificado);setFirmaT("");setFirmaC("");setDatos({});setAviso("Certificado digital registrado correctamente.")})}
  function salir(){void ejecutar(async()=>{await api({accion:"salir"});setTecnico(null);setAnularSeleccion(null);setHistorial([]);setResultado(null);setModo("inicio");setDni("");setFirmaT("");setFirmaC("");setFirmaGuardada("");setDatos({});setFoto("");setSeleccion(null)})}
  function estado(c:Certificado){return c.estado==="anulada"?"ANULADO":c.estado==="pendiente"?"PENDIENTE DE REGISTRO":c.vence&&c.vence<(hoyLocal||hoy())?"VENCIDO":"VIGENTE"}
+ if(tecnico&&(!decl||decl.matricula!==declMatricula||!decl.datos.aceptado)){
+  const d=decl?.matricula===declMatricula?decl.datos:null
+  return <div className="mx-auto max-w-lg px-4 py-8"><section className="rounded-2xl border border-amber-300 bg-white p-6 shadow-sm text-slate-900 space-y-4"><header className="rounded-xl bg-[#1b3a6b] p-4 text-white"><p className="font-bold text-lg">RENACLI</p><p className="text-xs">Registro Nacional de Climatización y Refrigeración</p></header><h1 className="text-xl font-bold text-amber-900">Declaración de uso responsable</h1><p className="font-semibold">{tecnico.matricula}</p>{d?<><p className="text-sm leading-relaxed">{d.texto}</p><label className="flex items-start gap-3 rounded-lg bg-amber-50 p-3 text-sm font-semibold"><input type="checkbox" checked={declCheck} onChange={e=>setDeclCheck(e.target.checked)} className="mt-1 size-5 shrink-0"/>Declaro haber leído, comprendido y aceptado estas condiciones.</label><button type="button" disabled={!declCheck||declBusy} onClick={aceptarDeclaracion} className="w-full rounded-lg bg-green-700 px-4 py-3 font-bold text-white disabled:bg-slate-400">{declBusy?"Registrando…":"Aceptar y continuar"}</button><p className="text-xs">Versión {d.version}. La aceptación se registra en RENACLI.</p></>:<p>Consultando declaración vigente…</p>}{declError&&<p role="alert" className="text-sm text-red-800">{declError}</p>}{!d&&declError&&<button type="button" onClick={()=>setDeclRetry(v=>v+1)} className={boton}>Reintentar</button>}<button type="button" onClick={salir} className={secundario}>Cerrar sesión</button></section></div>
+ }
  return <div className="mx-auto max-w-5xl space-y-5 px-4 py-6 sm:py-10">
  <section className="rounded-2xl bg-[#1b3a6b] p-6 text-white shadow-sm"><p className="text-xs font-semibold uppercase tracking-widest text-blue-200">Sector exclusivo para matriculados</p><h1 className="mt-2 text-2xl font-bold sm:text-3xl">Garantías de instalación</h1><p className="mt-2 text-sm text-blue-100">Emití certificados RENACLI con 12 meses de garantía, en formato manual o digital. Verificación por QR.</p>
  {!instalada&&<button onClick={()=>void instalar()} type="button" className="mt-4 rounded-lg bg-white px-4 py-3 font-semibold text-[#1b3a6b]">Instalar acceso directo en el teléfono</button>}
