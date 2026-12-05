@@ -1,5 +1,6 @@
 import NovedadesPopup from "@/components/NovedadesPopup"
 import Link from "next/link"
+import { redirect } from "next/navigation"
 import {
   QrCode,
   ShieldCheck,
@@ -101,6 +102,13 @@ const REGLAMENTO = [
       "Una matrícula vencida no se muestra como vigente hasta que la renovación sea aprobada y registrada.",
   },
 ]
+
+async function consultarDocumento(formData: FormData) {
+  "use server"
+  const codigo = String(formData.get("codigo") || "").trim().toUpperCase()
+  if (!/^RPDF-[A-F0-9]{16}$/.test(codigo)) redirect("/#autenticidad")
+  redirect("/verificar-documento/" + encodeURIComponent(codigo))
+}
 
 export default function Home() {
   return (
@@ -231,6 +239,22 @@ export default function Home() {
         >
           <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
             <Verificador />
+
+            <section id="autenticidad" aria-labelledby="titulo-autenticidad" className="mt-6 scroll-mt-24 rounded-xl border border-amber-300 bg-amber-50 p-5 text-slate-900 sm:p-6">
+              <h2 id="titulo-autenticidad" className="flex items-center gap-2 text-lg font-bold text-[#1b3a6b]">
+                <ShieldCheck className="size-6 shrink-0" aria-hidden="true" />
+                Autenticidad de documentos RENACLI
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed"><strong>Una matrícula vigente no garantiza que un certificado, imagen o publicación sea auténtico.</strong> Los documentos PDF de acreditación emitidos por nuestro sistema llevan un código único RPDF y un QR de verificación.</p>
+              <p className="mt-2 text-sm leading-relaxed">Comprobá que el QR abra www.renacli.com.ar y que los datos, fechas y código del documento coincidan con el registro. Un QR válido también puede copiarse a una imagen alterada. No aceptes documentos con discrepancias ni acreditaciones confeccionadas o modificadas sin autorización de RENACLI.</p>
+              <form action={consultarDocumento} className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
+                <label className="flex-1 text-sm font-semibold">Código único del documento
+                  <input name="codigo" required pattern="[Rr][Pp][Dd][Ff]-[A-Fa-f0-9]{16}" maxLength={21} placeholder="RPDF-…" autoComplete="off" className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm uppercase text-slate-900" />
+                </label>
+                <button type="submit" className="rounded-lg bg-[#1b3a6b] px-4 py-3 text-sm font-bold text-white hover:bg-[#254b85]">Verificar documento</button>
+              </form>
+              <p className="mt-3 text-sm">Si el documento no coincide o no posee código verificable, solicitá el PDF original y <a href="#contacto" className="font-bold text-[#1b3a6b] underline">informá la situación a RENACLI</a> mediante el motivo «Reclamo o inconveniente», incluyendo el número de matrícula y el enlace de la publicación, si existe.</p>
+            </section>
 
             {/* CREDENCIAL DIGITAL */}
             <div
