@@ -118,6 +118,11 @@ export async function POST(req:NextRequest){
  }
  const t=await tecnicoSesion(req)
  if(!t)return error("La matrícula no está vigente o la sesión terminó. Volvé a ingresar.",403)
+ if(["manual","digital","registrar_manual"].includes(accion)){
+  const {data:aceptacion,error:ea}=await db().from("renacli_aceptaciones_documentales").select("aceptado_en").eq("matriculado_id",t.id).eq("numero_matricula",t.numero_matricula).eq("version","2026-12-05.1").maybeSingle()
+  if(ea)return error("No se pudo verificar la declaración documental",503)
+  if(!aceptacion)return error("Aceptá la declaración de uso responsable antes de emitir o registrar documentos.",403)
+ }
  if(accion==="manual"||accion==="digital"){
   const id=randomUUID(),token=randomBytes(32).toString("hex"),codigo="RCG-"+hoy().slice(0,4)+"-"+randomBytes(6).toString("hex").toUpperCase()
   const digital=accion==="digital"
