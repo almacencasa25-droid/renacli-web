@@ -163,7 +163,7 @@ function obtenerConfiguracionCategoria(
 ) {
   if (categoria === "inverter") {
     return {
-      nombre: "INVERTER",
+      nombre: "TÉCNICO AVANZADO",
       descripcion:
         "Técnico con conocimientos en tecnología Inverter.",
       logo: "bg-emerald-800",
@@ -180,9 +180,9 @@ function obtenerConfiguracionCategoria(
 
   if (categoria === "superior") {
     return {
-      nombre: "SUPERIOR",
+      nombre: "TÉCNICO SUPERIOR",
       descripcion:
-        "Incluye conocimientos de categoría Base e Inverter, equipos piso-techo, sistemas centrales y cámaras frigoríficas.",
+        "Incluye conocimientos en tecnología Inverter, equipos piso-techo, sistemas centrales y cámaras frigoríficas.",
       logo: "bg-amber-700",
       titulo: "text-amber-800",
       subtitulo: "text-amber-700",
@@ -196,9 +196,9 @@ function obtenerConfiguracionCategoria(
   }
 
   return {
-    nombre: "BASE",
+    nombre: "TÉCNICO ACREDITADO",
     descripcion:
-      "Acreditación técnica Base RENACLI.",
+      "Acreditación técnica en climatización y refrigeración.",
     logo: "bg-blue-950",
     titulo: "text-blue-950",
     subtitulo: "text-blue-800",
