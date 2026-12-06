@@ -14,6 +14,7 @@ const secciones = [
   {label:"Trámites",detalle:"Notificaciones",href:"/administrador/comunicaciones",id:"comunicaciones",titulo:"Trámites, notificaciones y calificaciones"},
   {label:"Evaluaciones",detalle:"Exámenes",href:"/administrador/evaluaciones",id:"evaluaciones"},
   {label:"PDF emitidos",detalle:"Verificaciones",href:"/administrador/documentos-pdf",id:"documentos-pdf"},
+  {label:"Certificados",detalle:"Solicitudes",href:"/administrador/certificados",id:"certificados"},
   {label:"Garantías",detalle:"Instalaciones",href:"/administrador/garantias",id:"garantias"},
   {label:"Publicidad",detalle:"Novedades",href:"/administrador/novedades",id:"novedades"},
   {label:"Respuestas",detalle:"Automáticas",href:"/administrador/respuestas-automaticas",id:"respuestas-automaticas"},
