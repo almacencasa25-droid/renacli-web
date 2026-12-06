@@ -460,10 +460,10 @@ export async function GET(
 
     const nombreCategoria =
       categoriaTecnica === "inverter"
-        ? "INVERTER"
+        ? "TÉCNICO AVANZADO"
         : categoriaTecnica === "superior"
-          ? "SUPERIOR"
-          : "BASE"
+          ? "TÉCNICO SUPERIOR"
+          : "TÉCNICO ACREDITADO"
 
     const azul = colorCategoria
     const gris = rgb(0.34, 0.38, 0.45)
@@ -519,8 +519,8 @@ export async function GET(
       },
     )
 
-    page.drawText(`CREDENCIAL · ${nombreCategoria}`, {
-      x: anchoPagina - 73,
+    page.drawText("CREDENCIAL", {
+      x: anchoPagina - 43,
       y: altoPagina - 15.2,
       size: 5.5,
       font: fontBold,
@@ -641,7 +641,7 @@ export async function GET(
       })
     }
 
-    page.drawText("TÉCNICO MATRICULADO", {
+    page.drawText(nombreCategoria, {
       x: datosX,
       y: 112,
       size: 5.2,
@@ -688,7 +688,7 @@ export async function GET(
       color: azul,
     })
 
-    page.drawText(`CAT. ${nombreCategoria}`, {
+    page.drawText("MATRÍCULA RENACLI", {
       x: datosX,
       y: yMatricula - 18,
       size: 4.8,
@@ -868,7 +868,7 @@ export async function GET(
 
     const pdfBytes = await pdf.save()
     if(automatico){
-      const ruta="documentos/"+matriculado.id+"/"+codigoDocumento+".pdf"
+      const ruta="documentos/"+matriculado.id+"/v2-"+codigoDocumento+".pdf"
       const {error:subida}=await supabase.storage.from("credenciales-pdf").upload(ruta,Buffer.from(pdfBytes),{contentType:"application/pdf",cacheControl:"0",upsert:false})
       if(subida)return NextResponse.json({error:"No se pudo guardar el documento."},{status:503})
       const {data:resultado,error:registro}=await supabase.rpc("renacli_registrar_pdf_automatico",{p_id:matriculado.id,p_codigo:codigoDocumento,p_matricula:matriculado.numero_matricula,p_nombre:matriculado.apellido_nombre||"Sin nombre",p_emision:fechaEmisionCredencial||null,p_vencimiento:matriculado.fecha_vencimiento,p_categoria:categoriaTecnica,p_qr:codigo,p_firma:firmaCompleta,p_generado:generadoEnIso,p_ruta:ruta,p_anterior:anterior})
@@ -930,7 +930,7 @@ export async function GET(
       Nunca sobrescribimos un PDF anterior.
     */
     const pdfPathAdministrador =
-      `documentos/${matriculado.id}/${codigoDocumento}.pdf`
+      `documentos/${matriculado.id}/v2-${codigoDocumento}.pdf`
 
     const {
       error: errorUploadAdministrador,
