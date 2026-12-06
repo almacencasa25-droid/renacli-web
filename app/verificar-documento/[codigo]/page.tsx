@@ -67,13 +67,13 @@ function formatearCategoria(
 
   switch (categoria.toLowerCase()) {
     case "base":
-      return "Base"
+      return "Técnico acreditado"
 
     case "inverter":
-      return "Inverter"
+      return "Técnico avanzado"
 
     case "superior":
-      return "Superior"
+      return "Técnico superior"
 
     default:
       return categoria
@@ -99,6 +99,17 @@ export default async function VerificarDocumentoPage({
     .toUpperCase()
 
   const supabase = obtenerSupabaseServidor()
+  if(/^RPDF-[A-F0-9]{16}$/.test(codigoNormalizado)){
+    const {data:c,error:ec}=await supabase.from("renacli_certificados_acreditacion").select("matriculado_id,numero_matricula,categoria_tecnica,fecha_emision,fecha_vencimiento,aprobado_en,codigo_documento").eq("codigo_documento",codigoNormalizado).eq("estado","aprobado").maybeSingle()
+    if(ec)return <main className="mx-auto max-w-xl p-6"><h1 className="text-xl font-bold">Verificación no disponible</h1><p>Volvé a intentar.</p></main>
+    if(c){
+      const {data:m,error:em}=await supabase.from("matriculados").select("numero_matricula,apellido_nombre,estado,fecha_vencimiento,fecha_emision,fecha_ultima_acreditacion,categoria_tecnica,autoriza_publicacion").eq("id",c.matriculado_id).maybeSingle()
+      const hoy=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Argentina/Buenos_Aires",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())
+      const vigente=!em&&m?.estado==="vigente"&&m.numero_matricula===c.numero_matricula&&m.fecha_vencimiento===c.fecha_vencimiento&&m.fecha_vencimiento>=hoy&&(m.fecha_ultima_acreditacion||m.fecha_emision)===c.fecha_emision&&(m.categoria_tecnica||"base")===c.categoria_tecnica
+      return <main className="min-h-screen bg-slate-100 p-4"><article className="mx-auto max-w-xl space-y-4 rounded-xl border bg-white p-6 text-slate-900"><header className="rounded-lg bg-[#173b65] p-4 text-white"><strong className="text-xl">RENACLI</strong><p>Registro Nacional de Climatización y Refrigeración</p></header><h1 className="text-xl font-bold">Certificado de acreditación</h1><p className="font-bold text-green-800">Documento registrado por RENACLI</p><p className={vigente?"text-green-800 font-bold":"text-red-800 font-bold"}>{em?"No se pudo comprobar la vigencia actual":vigente?"Matrícula vigente · datos actuales coincidentes":"Certificado no vigente o datos modificados"}</p><dl className="space-y-2 text-sm"><dt className="font-bold">Código</dt><dd>{c.codigo_documento}</dd><dt className="font-bold">Matrícula</dt><dd>{c.numero_matricula}</dd>{m?.autoriza_publicacion===true&&m.numero_matricula===c.numero_matricula&&<><dt className="font-bold">Titular actual</dt><dd>{m.apellido_nombre}</dd></>}<dt className="font-bold">Categoría al emitir</dt><dd>{formatearCategoria(c.categoria_tecnica)}</dd><dt className="font-bold">Emisión de matrícula</dt><dd>{formatearFecha(c.fecha_emision)}</dd><dt className="font-bold">Vencimiento</dt><dd>{formatearFecha(c.fecha_vencimiento)}</dd><dt className="font-bold">Generación del certificado</dt><dd>{formatearFechaHora(c.aprobado_en)}</dd></dl><p className="rounded bg-amber-50 p-3 text-sm">Un QR auténtico puede copiarse a un documento alterado. Compará los datos del documento con este registro. No aceptes discrepancias.</p><Link href="/#contacto" className="font-bold text-blue-800 underline">Informar una discrepancia</Link><p><Link href="/" className="text-blue-800 underline">Verificar matrícula</Link></p></article></main>
+    }
+  }
+
 
   const {
     data,
