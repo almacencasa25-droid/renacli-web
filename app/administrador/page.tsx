@@ -2839,9 +2839,9 @@ export default async function AdministradorPage({
                 <label style={{ display: "block" }}>
                   <span style={{ display: "block", fontWeight: "bold", marginBottom: "8px" }}>Categoría técnica</span>
                   <select name="categoria_tecnica" defaultValue={matriculadoEditar.categoria_tecnica || "base"} required style={{ width: "100%", boxSizing: "border-box", padding: "12px", borderRadius: "8px", border: "1px solid #cbd5e1", background: "white" }}>
-                    <option value="base">Base — Climatización y refrigeración</option>
-                    <option value="inverter">Inverter — Tecnología Inverter</option>
-                    <option value="superior">Superior — Inverter, piso-techo, centrales y cámaras</option>
+                    <option value="base">Técnico acreditado — Climatización y refrigeración</option>
+                    <option value="inverter">Técnico avanzado — Tecnología Inverter</option>
+                    <option value="superior">Técnico superior — Inverter, piso-techo, centrales y cámaras</option>
                   </select>
                   <small style={{ display: "block", marginTop: "6px", color: "#64748b", lineHeight: 1.4 }}>La ampliación se autoriza manualmente luego de comprobar la documentación presentada.</small>
                 </label>
@@ -3169,7 +3169,7 @@ export default async function AdministradorPage({
                 <input type="hidden" name="categoria_tecnica" value="base" />
 
                 <div style={{ padding: "12px", borderRadius: "8px", border: "1px solid #bfdbfe", background: "#eff6ff", color: "#1e3a5f", lineHeight: 1.45 }}>
-                  <strong>Categoría inicial: Base</strong><br />
+                  <strong>Categoría inicial: Técnico acreditado</strong><br />
                   Las ampliaciones a Inverter o Superior se habilitan posteriormente desde el administrador, una vez comprobada la documentación.
                 </div>
 
@@ -3918,9 +3918,9 @@ export default async function AdministradorPage({
                               fontWeight: "bold",
                             }}
                           >
-                            <option value="base">Base</option>
-                            <option value="inverter">Inverter</option>
-                            <option value="superior">Superior</option>
+                            <option value="base">Técnico acreditado</option>
+                            <option value="inverter">Técnico avanzado</option>
+                            <option value="superior">Técnico superior</option>
                           </select>
 
                           <button
