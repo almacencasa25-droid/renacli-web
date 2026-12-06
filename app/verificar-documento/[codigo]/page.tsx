@@ -1,7 +1,9 @@
 import Link from "next/link"
+import { createHash } from "node:crypto"
+import { CompararPdfRenacli } from "@/components/comparar-pdf-renacli"
 import {redirect} from "next/navigation"
 export const dynamic="force-dynamic"
-export const metadata={title:"Verificación de documento RENACLI",robots:{index:false,follow:false}}
+export const metadata={title:"Verificación de documento RENACLI",robots:{index:false,follow:false},referrer:"no-referrer" as const}
 import { createClient } from "@supabase/supabase-js"
 
 type PageProps = {
@@ -80,6 +82,34 @@ function formatearCategoria(
   }
 }
 
+async function comprobarIntegridad(codigo: string, huella: string): Promise<"coincide" | "diferente" | "no_disponible"> {
+  "use server"
+  if (typeof codigo !== "string" || typeof huella !== "string" || !/^RPDF-[A-F0-9]{16}$/.test(codigo) || !/^[a-f0-9]{64}$/.test(huella)) return "no_disponible"
+  try {
+    const db = obtenerSupabaseServidor()
+    const limite = 10 * 1024 * 1024
+    const {data: certificado, error: errorCert} = await db.from("renacli_certificados_acreditacion").select("pdf_base64").eq("codigo_documento", codigo).eq("estado", "aprobado").maybeSingle()
+    if (errorCert) return "no_disponible"
+    let original: Buffer
+    if (certificado) {
+      if (!certificado.pdf_base64 || certificado.pdf_base64.length > Math.ceil(limite / 3) * 4) return "no_disponible"
+      original = Buffer.from(certificado.pdf_base64, "base64")
+    } else {
+      const {data: doc, error} = await db.from("documentos_pdf_renacli").select("matriculado_id,pdf_path").eq("codigo_documento", codigo).maybeSingle()
+      if (error || !doc?.pdf_path || !Number.isSafeInteger(doc.matriculado_id)) return "no_disponible"
+      const rutas = ["documentos/"+doc.matriculado_id+"/v2-"+codigo+".pdf", "documentos/"+doc.matriculado_id+"/"+codigo+".pdf", "solicitudes/"+doc.matriculado_id+"/"+codigo+".pdf"]
+      if (!rutas.includes(doc.pdf_path)) return "no_disponible"
+      const {data: blob, error: errorArchivo} = await db.storage.from("credenciales-pdf").download(doc.pdf_path)
+      if (errorArchivo || !blob || blob.size > limite) return "no_disponible"
+      original = Buffer.from(await blob.arrayBuffer())
+    }
+    if (!original.length || original.length > limite || original.subarray(0, 5).toString() !== "%PDF-") return "no_disponible"
+    return createHash("sha256").update(original).digest("hex") === huella ? "coincide" : "diferente"
+  } catch {
+    return "no_disponible"
+  }
+}
+
 async function registrarVerificacion(codigo:string,f:FormData){
  "use server"
  const base="/verificar-documento/"+encodeURIComponent(codigo)
@@ -94,7 +124,7 @@ export default async function VerificarDocumentoPage({
 }: PageProps) {
   const { codigo } = await params
   const {resultado}=await searchParams
-  const codigoNormalizado = decodeURIComponent(codigo)
+  const codigoNormalizado = codigo
     .trim()
     .toUpperCase()
 
@@ -106,20 +136,15 @@ export default async function VerificarDocumentoPage({
       const {data:m,error:em}=await supabase.from("matriculados").select("numero_matricula,apellido_nombre,estado,fecha_vencimiento,fecha_emision,fecha_ultima_acreditacion,categoria_tecnica,autoriza_publicacion").eq("id",c.matriculado_id).maybeSingle()
       const hoy=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Argentina/Buenos_Aires",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())
       const vigente=!em&&m?.estado==="vigente"&&m.numero_matricula===c.numero_matricula&&m.fecha_vencimiento===c.fecha_vencimiento&&m.fecha_vencimiento>=hoy&&(m.fecha_ultima_acreditacion||m.fecha_emision)===c.fecha_emision&&(m.categoria_tecnica||"base")===c.categoria_tecnica
-      return <main className="min-h-screen bg-slate-100 p-4"><article className="mx-auto max-w-xl space-y-4 rounded-xl border bg-white p-6 text-slate-900"><header className="rounded-lg bg-[#173b65] p-4 text-white"><strong className="text-xl">RENACLI</strong><p>Registro Nacional de Climatización y Refrigeración</p></header><h1 className="text-xl font-bold">Certificado de acreditación</h1><p className="font-bold text-green-800">Documento registrado por RENACLI</p><p className={vigente?"text-green-800 font-bold":"text-red-800 font-bold"}>{em?"No se pudo comprobar la vigencia actual":vigente?"Matrícula vigente · datos actuales coincidentes":"Certificado no vigente o datos modificados"}</p><dl className="space-y-2 text-sm"><dt className="font-bold">Código</dt><dd>{c.codigo_documento}</dd><dt className="font-bold">Matrícula</dt><dd>{c.numero_matricula}</dd>{m?.autoriza_publicacion===true&&m.numero_matricula===c.numero_matricula&&<><dt className="font-bold">Titular actual</dt><dd>{m.apellido_nombre}</dd></>}<dt className="font-bold">Categoría al emitir</dt><dd>{formatearCategoria(c.categoria_tecnica)}</dd><dt className="font-bold">Emisión de matrícula</dt><dd>{formatearFecha(c.fecha_emision)}</dd><dt className="font-bold">Vencimiento</dt><dd>{formatearFecha(c.fecha_vencimiento)}</dd><dt className="font-bold">Generación del certificado</dt><dd>{formatearFechaHora(c.aprobado_en)}</dd></dl><p className="rounded bg-amber-50 p-3 text-sm">Un QR auténtico puede copiarse a un documento alterado. Compará los datos del documento con este registro. No aceptes discrepancias.</p><Link href="/#contacto" className="font-bold text-blue-800 underline">Informar una discrepancia</Link><p><Link href="/" className="text-blue-800 underline">Verificar matrícula</Link></p></article></main>
+      return <main className="min-h-screen bg-slate-100 p-4"><article className="mx-auto max-w-xl space-y-4 rounded-xl border bg-white p-6 text-slate-900"><header className="rounded-lg bg-[#173b65] p-4 text-white"><strong className="text-xl">RENACLI</strong><p>Registro Nacional de Climatización y Refrigeración</p></header><h1 className="text-xl font-bold">Certificado de acreditación</h1><p className="font-bold text-green-800">Documento registrado por RENACLI</p><p className={vigente?"text-green-800 font-bold":"text-red-800 font-bold"}>{em?"No se pudo comprobar la vigencia actual":vigente?"Matrícula vigente · datos actuales coincidentes":"Certificado no vigente o datos modificados"}</p><dl className="space-y-2 text-sm"><dt className="font-bold">Código</dt><dd>{c.codigo_documento}</dd><dt className="font-bold">Matrícula</dt><dd>{c.numero_matricula}</dd>{m?.autoriza_publicacion===true&&m.numero_matricula===c.numero_matricula&&<><dt className="font-bold">Titular actual</dt><dd>{m.apellido_nombre}</dd></>}<dt className="font-bold">Categoría al emitir</dt><dd>{formatearCategoria(c.categoria_tecnica)}</dd><dt className="font-bold">Emisión de matrícula</dt><dd>{formatearFecha(c.fecha_emision)}</dd><dt className="font-bold">Vencimiento</dt><dd>{formatearFecha(c.fecha_vencimiento)}</dd><dt className="font-bold">Generación del certificado</dt><dd>{formatearFechaHora(c.aprobado_en)}</dd></dl><p className="rounded bg-amber-50 p-3 text-sm">Un QR auténtico puede copiarse a un documento alterado. Compará los datos del documento con este registro. No aceptes discrepancias.</p><CompararPdfRenacli comprobarAction={comprobarIntegridad.bind(null,codigoNormalizado)}/><Link href="/#contacto" className="font-bold text-blue-800 underline">Informar una discrepancia</Link><p><Link href="/" className="text-blue-800 underline">Verificar matrícula</Link></p></article></main>
     }
   }
 
 
-  const {
-    data,
-    error,
-  } = await supabase.rpc(
-    "verificar_documento_pdf_renacli",
-    {
-      p_codigo_documento: codigoNormalizado,
-    },
-  )
+  const { data, error } = /^RPDF-[A-F0-9]{16}$/.test(codigoNormalizado)
+    ? await supabase.rpc("verificar_documento_pdf_renacli", { p_codigo_documento: codigoNormalizado })
+    : { data: null, error: null }
+  if (error) return <main className="mx-auto max-w-xl p-6"><h1 className="text-xl font-bold">Verificación no disponible</h1><p>No se pudo consultar el registro. No aceptes el documento como verificado. Volvé a intentar o contactá a RENACLI.</p><Link href="/#contacto">Contactar a RENACLI</Link></main>
 
   const documento =
     !error &&
@@ -426,6 +451,7 @@ export default async function VerificarDocumentoPage({
             />
           </div>
 
+          <CompararPdfRenacli comprobarAction={comprobarIntegridad.bind(null,codigoNormalizado)}/>
           {documentoActivo&&!errorRegistro&&registro&&<section style={{marginTop:24,border:"1px solid #bfdbfe",background:"#eff6ff",borderRadius:12,padding:18}}>
             <h3 style={{margin:"0 0 10px",color:"#1e40af"}}>Registro de verificación institucional</h3>
             {yaVerificado?<div role="status" style={{color:"#166534",fontWeight:700}}>Verificación registrada el {formatearFechaHora(registro.verificado_en)}. Este código ya fue asignado a una verificación. Los datos declarados se conservan en Administración de RENACLI.</div>:<>
