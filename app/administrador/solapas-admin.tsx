@@ -24,17 +24,17 @@ const secciones = [
 export default function SolapasAdmin(){
   const pathname=usePathname()
   const params=useSearchParams()
-  const [alertas,setAlertas]=useState<{avisos:number;demorados:number}|null>(null)
+  const [alertas,setAlertas]=useState<{avisos:number;demorados:number;pendientes:Record<string,number>}|null>(null)
   const [errorAlertas,setErrorAlertas]=useState(false)
   useEffect(()=>{
     let activo=true,consultando=false
     async function consultar(){
       if(!activo||consultando||document.visibilityState!=="visible")return
       consultando=true
-      try{const r=await fetch("/administrador/pagos/alertas",{cache:"no-store"});if(!r.ok)throw Error("No disponible");const d=await r.json();if(d.ok!==true||!Number.isInteger(d.avisos)||!Number.isInteger(d.demorados))throw Error("No disponible");if(activo){setAlertas(d);setErrorAlertas(false)}}catch{if(activo)setErrorAlertas(true)}finally{consultando=false}
+      try{const r=await fetch("/administrador/pagos/alertas",{cache:"no-store"});if(!r.ok)throw Error("No disponible");const d=await r.json();if(d.ok!==true||!Number.isInteger(d.avisos)||!Number.isInteger(d.demorados)||!d.pendientes||typeof d.pendientes!=="object"||!Object.values(d.pendientes).every(v=>typeof v==="number"&&Number.isInteger(v)&&v>=0))throw Error("No disponible");if(activo){setAlertas(d);setErrorAlertas(false)}}catch{if(activo)setErrorAlertas(true)}finally{consultando=false}
     }
     void consultar()
-    const timer=window.setInterval(consultar,30000)
+    const timer=window.setInterval(consultar,15000)
     document.addEventListener("visibilitychange",consultar)
     window.addEventListener("focus",consultar)
     return ()=>{activo=false;window.clearInterval(timer);document.removeEventListener("visibilitychange",consultar);window.removeEventListener("focus",consultar)}
@@ -47,14 +47,19 @@ export default function SolapasAdmin(){
 
   function solapa(s:typeof secciones[number]){
     const selected=activa===s.id
-    const estilo=s.id==="pendientes"
-      ? selected?"border-violet-800 bg-violet-800 text-white":"border-violet-300 bg-violet-100 text-violet-950 hover:bg-violet-200"
-      : s.id==="empresas"
-      ? selected?"border-amber-800 bg-amber-700 text-white shadow-[inset_0_3px_0_#fcd34d]":"border-amber-400 bg-amber-100 text-amber-950 hover:bg-amber-200"
-      : s.economia
-      ? selected?"border-emerald-800 bg-emerald-800 text-white shadow-[inset_0_3px_0_#6ee7b7]":"border-emerald-300 bg-emerald-100 text-emerald-900 hover:bg-emerald-200"
-      : selected?"border-[#0d5689] bg-white text-[#0d5689] shadow-[inset_0_3px_0_#0d5689]":"border-[#b4c6d4] bg-[#c8d8e4] text-slate-800 hover:bg-[#edf5fa]"
-    return <a key={s.id} href={s.href} title={s.titulo||s.label+" · "+s.detalle} aria-current={selected?"page":undefined} className={"flex h-[58px] w-full min-w-0 flex-col items-center justify-center rounded-t-lg border px-0.5 py-1.5 text-center no-underline transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-blue-700 "+estilo}>
+    const familia=s.economia?"economia":s.id==="empresas"?"empresas":["matriculados","pendientes","comunicaciones"].includes(s.id)?"gestion":s.id==="evaluaciones"?"evaluacion":["documentos-pdf","certificados","garantias"].includes(s.id)?"documentos":"configuracion"
+    const colores={
+      economia:["#d1fae5","#065f46","#6ee7b7","#047857"],
+      empresas:["#fef3c7","#92400e","#fcd34d","#b45309"],
+      gestion:["#dbeafe","#1e3a8a","#93c5fd","#1d4ed8"],
+      evaluacion:["#ede9fe","#5b21b6","#c4b5fd","#6d28d9"],
+      documentos:["#ccfbf1","#115e59","#5eead4","#0f766e"],
+      configuracion:["#e2e8f0","#334155","#cbd5e1","#475569"]
+    } as const
+    const [fondo,tinta,borde,oscuro]=colores[familia]
+    const cantidad=alertas?.pendientes[s.id]??0
+    return <a key={s.id} href={s.href} title={(s.titulo||s.label+" · "+s.detalle)+(cantidad>0?" · "+cantidad+" pendiente(s)":"")} aria-current={selected?"page":undefined} style={{backgroundColor:selected?oscuro:fondo,color:selected?"white":tinta,borderColor:selected?oscuro:borde,boxShadow:selected?"inset 0 3px 0 #ffffff55, 0 2px 7px #0f172a30":undefined}} className="group relative flex h-[64px] w-full min-w-0 flex-col items-center justify-center rounded-t-xl border px-1 py-2 text-center no-underline transition-all duration-200 ease-out motion-safe:hover:-translate-y-1 motion-safe:active:translate-y-0 hover:brightness-95 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none">
+      {cantidad>0&&<span aria-label={cantidad+" pendientes"} className="absolute -right-1 -top-2 z-10 flex min-h-[22px] min-w-[22px] items-center justify-center rounded-full border-2 border-white bg-red-600 px-1 text-[11px] font-extrabold leading-none text-white shadow-md tabular-nums">{cantidad>99?"99+":cantidad}</span>}
       <span className="w-full break-words text-[clamp(10px,1.05vw,13px)] font-bold leading-tight">{s.label}</span>
       <span className="mt-0.5 w-full break-words text-[clamp(9px,0.85vw,11px)] font-medium leading-tight opacity-90">{s.detalle}</span>
     </a>
@@ -62,11 +67,11 @@ export default function SolapasAdmin(){
   return <nav aria-label="Secciones de administración" className="sticky top-0 z-30 border-b-2 border-[#0d5689] bg-[#dce7ef] px-2 pt-2 shadow-sm sm:px-4 print:hidden">
     <div className="mx-auto w-full">
       <p className="px-1 pb-1 text-xs font-bold tracking-wide text-slate-600">RENACLI · ADMINISTRACIÓN</p>
-      <div className="grid w-full grid-cols-3 gap-1 pb-0 sm:grid-cols-6 lg:grid-cols-[repeat(14,minmax(0,1fr))]">
+      <div className="grid w-full grid-cols-3 gap-x-2 gap-y-3 pt-3 pb-0 sm:grid-cols-5 xl:grid-cols-[repeat(15,minmax(0,1fr))]">
         {secciones.map(solapa)}
       </div>
       {alertas&&(alertas.avisos>0||alertas.demorados>0)&&<div role="status" className="my-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950"><span>{alertas.avisos>0&&`${alertas.avisos} transferencia(s) informada(s) para verificar. `}{alertas.demorados>0&&`${alertas.demorados} pago(s) pendiente(s) hace más de 24 horas. `}Revisión administrativa: no se suspenden automáticamente.</span><a href="/administrador/pagos" className="font-bold underline">Revisar pagos</a></div>}
-      {errorAlertas&&<p role="status" className="py-1 text-xs text-slate-700">No se pudo actualizar el control de alertas de pagos.</p>}
+      {errorAlertas&&<p role="status" className="py-1 text-xs text-slate-700">No se pudieron actualizar los pendientes. Los últimos valores visibles pueden estar desactualizados.</p>}
     </div>
   </nav>
 }
