@@ -9,7 +9,11 @@ type PageProps = {
   params: Promise<{ codigo: string }>
 }
 
+export const dynamic = "force-dynamic"
+export const metadata = { title: "Verificación de credencial | RENACLI", robots: { index: false, follow: false }, referrer: "no-referrer" as const }
+
 type EstadoPublico =
+  | "no_verificada"
   | "vigente"
   | "vencida"
   | "suspendida"
@@ -100,7 +104,7 @@ async function obtenerReputacionQr(
 
 function fechaHoyArgentina() {
   return new Intl.DateTimeFormat(
-    "en-CA",
+    "sv-SE",
     {
       timeZone:
         "America/Argentina/Buenos_Aires",
@@ -116,32 +120,15 @@ function calcularEstado(
   fechaVencimiento: string | null,
   acreditacionActual: boolean
 ): EstadoPublico {
-  if (!acreditacionActual) {
-    return "baja"
-  }
-
-  const valor =
-    (estado ?? "")
-      .trim()
-      .toLowerCase()
-
-  if (valor.includes("baja")) {
-    return "baja"
-  }
-
-  if (valor.includes("suspend")) {
-    return "suspendida"
-  }
-
-  if (
-    fechaVencimiento &&
-    fechaVencimiento <
-      fechaHoyArgentina()
-  ) {
-    return "vencida"
-  }
-
-  return "vigente"
+  if (!acreditacionActual) return "baja"
+  const valor = (estado ?? "").trim().toLowerCase()
+  if (["baja", "liberada", "liberado", "dada de baja"].includes(valor)) return "baja"
+  if (["suspendida", "suspendido"].includes(valor)) return "suspendida"
+  if (["vencida", "vencido"].includes(valor)) return "vencida"
+  if (valor !== "vigente" || !fechaVencimiento || !/^\d{4}-\d{2}-\d{2}$/.test(fechaVencimiento)) return "no_verificada"
+  const fecha = new Date(fechaVencimiento + "T00:00:00Z")
+  if (!Number.isFinite(fecha.getTime()) || fecha.toISOString().slice(0,10) !== fechaVencimiento) return "no_verificada"
+  return fechaVencimiento < fechaHoyArgentina() ? "vencida" : "vigente"
 }
 
 function textoEstado(
@@ -150,6 +137,9 @@ function textoEstado(
   switch (estado) {
     case "vigente":
       return "MATRÍCULA VIGENTE"
+
+    case "no_verificada":
+      return "VIGENCIA NO VERIFICADA"
 
     case "vencida":
       return "MATRÍCULA VENCIDA"
@@ -168,6 +158,9 @@ function descripcionEstado(
   switch (estado) {
     case "vigente":
       return "La matrícula se encuentra registrada y vigente dentro del sistema RENACLI."
+
+    case "no_verificada":
+      return "No se pudo comprobar la vigencia de esta matrícula. No la aceptes como vigente y consultá a RENACLI."
 
     case "vencida":
       return "La matrícula se encuentra vencida y pendiente de renovación."
@@ -206,6 +199,13 @@ function estiloEstado(
           "border-amber-200 bg-amber-50 text-amber-800",
         punto: "bg-amber-500",
         texto: "SUSPENDIDA",
+      }
+
+    case "no_verificada":
+      return {
+        contenedor: "border-amber-200 bg-amber-50 text-amber-800",
+        punto: "bg-amber-500",
+        texto: "NO VERIFICADA",
       }
 
     case "baja":
@@ -310,10 +310,7 @@ export default async function VerificarCodigoPage({
     valorEstrellas != null && valorEstrellas > 0
 
   const acreditacionActual =
-    Boolean(
-      credencial
-        .acreditacion_actual
-    )
+    credencial.acreditacion_actual === true
 
   const autorizaPublicacion =
     credencial
@@ -635,6 +632,9 @@ export default async function VerificarCodigoPage({
             ) : null}
           </div>
 
+          <aside className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+            <strong>Verificación antifraude:</strong> un QR auténtico puede copiarse a otra credencial. Compará matrícula, identidad y vigencia con esta página oficial. No aceptes discrepancias ni compartas claves de validación. <a className="font-semibold underline" href="/#contacto">Informar una irregularidad a RENACLI.</a>
+          </aside>
           <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
             RENACLI es un sistema
             privado de evaluación,
