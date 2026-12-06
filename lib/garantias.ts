@@ -34,7 +34,7 @@ export function vencimiento(d:string) {
  const [y,m,day]=d.split("-").map(Number);const last=new Date(Date.UTC(y+1,m,0)).getUTCDate()
  return String(y+1)+"-"+String(m).padStart(2,"0")+"-"+String(Math.min(day,last)).padStart(2,"0")
 }
-export function categoria(c:unknown) { return c==="base"?"Base":c==="inverter"?"Inverter":c==="superior"?"Superior / centrales":String(c||"") }
+export function categoria(c:unknown) { return c==="base"?"Técnico acreditado":c==="inverter"?"Técnico avanzado":c==="superior"?"Técnico superior":String(c||"") }
 export function texto(v:unknown,max:number) {return typeof v==="string"?v.trim().slice(0,max):""}
 function mac(s:string) {const secret=process.env.SUPABASE_SECRET_KEY;if(!secret)throw new Error("Configuración incompleta");return createHmac("sha256",secret).update("garantias-v1:"+s).digest("hex")}
 export function iguales(a:string,b:string) {const aa=Buffer.from(a),bb=Buffer.from(b);return aa.length===bb.length&&timingSafeEqual(aa,bb)}
