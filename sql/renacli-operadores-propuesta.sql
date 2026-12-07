@@ -58,6 +58,7 @@ begin
  else
   -- El DNI se comprueba bajo el mismo bloqueo que las altas, antes de tomar el bloqueo de fila.
   if p_accion='editar' then lock table public.matriculados in share row exclusive mode; end if;
+  if p_accion='acreditar' then perform 1 from public.renacli_ordenes_pago where id=(p_datos->>'orden')::uuid and matriculado_id=p_id for update; end if;
   select * into m from public.matriculados where id=p_id for update;
   if not found or coalesce(m.numero_matricula,'') !~ '^RNC-[0-9]{6}$' then raise exception 'Matrícula inexistente'; end if;
   if p_accion='editar' then
@@ -79,7 +80,7 @@ begin
    if p_accion='acreditar' then
     if not u.permiso_acreditar then raise exception 'Permiso insuficiente'; end if;
    elsif not u.permiso_alta or not exists(select 1 from public.renacli_operador_altas where matriculado_id=p_id and operador_id=u.id) then raise exception 'Trámite no autorizado'; end if;
-   if m.estado is distinct from 'vigente' or m.fecha_vencimiento<v_hoy then raise exception 'Matrícula no vigente'; end if;
+   if m.estado is distinct from 'vigente' or m.fecha_vencimiento is null or m.fecha_vencimiento<v_hoy then raise exception 'Matrícula no vigente'; end if;
    select * into t from public.renacli_altas_seguimiento where matriculado_id=p_id and vencimiento=m.fecha_vencimiento for update;
    if p_accion<>'acreditar' and (not found or t.cerrado_en is not null or t.matricula is distinct from m.numero_matricula) then raise exception 'Trámite no disponible'; end if;
    select exists(select 1 from public.credenciales_app_tecnico where matriculado_id=p_id and habilitada and dispositivo_id is not null and dispositivo_vinculado_at is not null) into v_cred;
@@ -92,14 +93,14 @@ begin
    elsif p_accion='solicitud' then
     -- La orden se crea mediante el cálculo comercial vigente del servidor; aquí se comprueban sus datos y el trámite.
     if not v_cred or exists(select 1 from public.renacli_ordenes_pago where matriculado_id=p_id and vencimiento_snapshot=m.fecha_vencimiento and estado<>'cancelado') then raise exception 'Vinculación pendiente u orden existente'; end if;
-    declare valor record; cfg record; descuento numeric; beneficio text; codigo text; total numeric; limite timestamptz; derivado boolean; begin
-     codigo:=case when m.fecha_ultima_acreditacion>m.fecha_emision then 'renovacion' else 'alta' end;
-     select * into valor from public.renacli_valores_vigentes where renacli_valores_vigentes.codigo=codigo;
+    declare valor record; cfg record; descuento numeric; beneficio text; v_codigo text; total numeric; limite timestamptz; derivado boolean; begin
+     v_codigo:=case when m.fecha_ultima_acreditacion>m.fecha_emision then 'renovacion' else 'alta' end;
+     select * into valor from public.renacli_valores_vigentes where renacli_valores_vigentes.codigo=v_codigo;
      if not found or valor.importe is null or valor.importe<=0 then raise exception 'Tarifa no disponible'; end if;
      select * into cfg from public.renacli_transferencia_config where id=1;
      if not found then raise exception 'Cuenta no configurada'; end if;
      derivado:=coalesce(p_datos->>'enfriar','')='si';
-     beneficio:=case when codigo='alta' and valor.descuento>0 then 'promocion' when codigo='alta' and derivado and valor.beneficio_enfriar>0 then 'enfriar' else 'regular' end;
+     beneficio:=case when v_codigo='alta' and valor.descuento>0 then 'promocion' when v_codigo='alta' and derivado and valor.beneficio_enfriar>0 then 'enfriar' else 'regular' end;
      descuento:=case beneficio when 'promocion' then valor.descuento when 'enfriar' then valor.beneficio_enfriar else 0 end;
      total:=round(valor.importe*(100-descuento)/100,2);
      if total<=0 then raise exception 'Bonificación total requiere administrador'; end if;
@@ -107,7 +108,7 @@ begin
      if beneficio='promocion' and valor.promocion_fin is not null then limite:=least(limite,((valor.promocion_fin+1)::timestamp at time zone 'America/Argentina/Buenos_Aires')); end if;
      if limite<=now() then raise exception 'Promoción vencida'; end if;
      insert into public.renacli_ordenes_pago(tipo,matriculado_id,matricula_snapshot,vencimiento_snapshot,acreditacion_snapshot,importe,canal_pago,procedencia_tramite,arancel_snapshot,descuento_snapshot,beneficio_snapshot,promocion_snapshot,concepto_snapshot,solicitud_vence_en,transferencia_token,transferencia_alias,transferencia_titular)
-     values('regularizacion',p_id,m.numero_matricula,m.fecha_vencimiento,m.fecha_ultima_acreditacion,total,'transferencia',case when derivado then 'enfriar' else null end,valor.importe,descuento,beneficio,case when beneficio='promocion' then valor.promocion_nombre else null end,codigo,limite,gen_random_uuid(),cfg.alias,cfg.titular) returning id into v_orden;
+     values('regularizacion',p_id,m.numero_matricula,m.fecha_vencimiento,m.fecha_ultima_acreditacion,total,'transferencia',case when derivado then 'enfriar' else null end,valor.importe,descuento,beneficio,case when beneficio='promocion' then valor.promocion_nombre else null end,v_codigo,limite,gen_random_uuid(),cfg.alias,cfg.titular) returning id into v_orden;
      v_detalle:=jsonb_build_object('importe',total);
     end;
    elsif p_accion='envio' then
