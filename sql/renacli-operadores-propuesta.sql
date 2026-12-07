@@ -80,7 +80,7 @@ begin
   elsif p_accion in ('disponibilidad','clave','solicitud','envio','cierre','acreditar') then
    if p_accion='acreditar' then
     if not u.permiso_acreditar then raise exception 'Permiso insuficiente'; end if;
-   elsif not u.permiso_alta or not exists(select 1 from public.renacli_operador_altas where matriculado_id=p_id and operador_id=u.id) then raise exception 'Trámite no autorizado'; end if;
+   elsif not u.permiso_alta then raise exception 'Trámite no autorizado'; end if;
    if m.estado is distinct from 'vigente' or m.fecha_vencimiento is null or m.fecha_vencimiento<v_hoy then raise exception 'Matrícula no vigente'; end if;
    select * into t from public.renacli_altas_seguimiento where matriculado_id=p_id and vencimiento=m.fecha_vencimiento for update;
    if p_accion<>'acreditar' and (not found or t.cerrado_en is not null or t.matricula is distinct from m.numero_matricula) then raise exception 'Trámite no disponible'; end if;
@@ -128,6 +128,7 @@ begin
     v_detalle:=jsonb_build_object('importe',o.importe,'operacion',upper(btrim(p_datos->>'operacion')),'conciliacion','pendiente de revisión administrativa');
    elsif p_accion='cierre' then
     if not v_cred then raise exception 'Vinculación pendiente'; end if;
+    if not (m.acepta_reglamento and m.acepta_privacidad and m.fecha_aceptacion_terminos is not null) then raise exception 'Aceptación de condiciones pendiente'; end if;
     select * into o from public.renacli_ordenes_pago where matriculado_id=p_id and vencimiento_snapshot=m.fecha_vencimiento and estado in ('aplicado','pagado','pagado_manual','bonificado') and comprobante_numero is not null;
     if not found then raise exception 'Pago o comprobante pendiente'; end if;
     update public.renacli_altas_seguimiento set bienvenida_enviada_en=now(),cerrado_en=now() where matriculado_id=p_id and vencimiento=m.fecha_vencimiento and cerrado_en is null;
@@ -140,4 +141,29 @@ begin
 end $$;
 revoke all on function public.renacli_operador_mutacion(text,text,bigint,jsonb) from public,anon,authenticated;
 grant execute on function public.renacli_operador_mutacion(text,text,bigint,jsonb) to service_role;
+-- Vista operativa: únicamente trámites de alta sin cierre, nunca totales generales.
+create view public.renacli_operador_pendientes with (security_invoker=true) as
+select t.matriculado_id,t.matricula,t.creado_en,m.apellido_nombre,m.estado,
+ case when m.id is null or m.estado is distinct from 'vigente' or m.fecha_vencimiento is distinct from t.vencimiento or m.fecha_vencimiento < (now() at time zone 'America/Argentina/Buenos_Aires')::date then 'Revisar matrícula'
+ when c.matriculado_id is null and t.disponibilidad_tecnico is distinct from true then case when t.disponibilidad_tecnico=false then 'En espera del técnico' else 'Consultar disponibilidad' end
+ when c.matriculado_id is null then 'Generar clave'
+ when c.habilitada is distinct from true then 'Revisar acceso'
+ when c.dispositivo_id is null or c.dispositivo_vinculado_at is null then 'Vincular credencial'
+ when coalesce(o.cantidad,0)>1 then 'Revisar órdenes'
+ when o.id is null then 'Generar solicitud de pago'
+ when o.estado in ('pagado','pagado_manual','aplicado','bonificado') and o.comprobante_numero is null then 'Comprobante pendiente'
+ when o.estado in ('pagado','pagado_manual','aplicado','bonificado') and not coalesce(m.acepta_reglamento and m.acepta_privacidad and m.fecha_aceptacion_terminos is not null,false) then 'Aceptación de condiciones pendiente'
+ when o.estado in ('pagado','pagado_manual','aplicado','bonificado') then 'Enviar bienvenida y cerrar'
+ when o.estado='pendiente' and o.transferencia_aviso_en is not null then 'Verificar transferencia informada'
+ when o.estado='pendiente' and t.mensaje_pago_enviado_en is null then 'Enviar solicitud de pago'
+ when o.estado='pendiente' then 'Pendiente de pago'
+ else 'Revisar pago' end as etapa,
+ coalesce(o.estado,'sin_orden') as estado_pago, o.importe, coalesce(m.acepta_reglamento and m.acepta_privacidad and m.fecha_aceptacion_terminos is not null,false) as condiciones_aceptadas
+from public.renacli_altas_seguimiento t
+left join public.matriculados m on m.id=t.matriculado_id
+left join public.credenciales_app_tecnico c on c.matriculado_id=t.matriculado_id
+left join lateral (select p.id,p.estado,p.importe,p.comprobante_numero,p.transferencia_aviso_en,count(*) over() as cantidad from public.renacli_ordenes_pago p where p.matriculado_id=t.matriculado_id and p.vencimiento_snapshot=t.vencimiento and p.matricula_snapshot=t.matricula and p.estado<>'cancelado' order by p.creado_en desc limit 1) o on true
+where t.cerrado_en is null;
+revoke all on public.renacli_operador_pendientes from public,anon,authenticated;
+grant select on public.renacli_operador_pendientes to service_role;
 commit;
