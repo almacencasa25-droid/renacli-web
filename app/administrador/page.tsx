@@ -2508,6 +2508,14 @@ export default async function AdministradorPage({
         )}
 
         {configuracionActiva && <>
+        <section style={{...tarjeta,marginBottom:"24px"}}>
+          <h2 style={{fontSize:18,fontWeight:"bold",color:"#172033"}}>Usuarios y permisos</h2>
+          <p style={{color:"#475569",margin:"10px 0"}}>Creá operadores con acceso independiente al portal de matriculación y definí los permisos de cada usuario.</p>
+          <div style={{display:"flex",flexWrap:"wrap",gap:12}}>
+            <a href="/administrador/usuarios" style={{display:"inline-block",padding:"12px 18px",background:"#1b3a6b",color:"white",borderRadius:8,fontWeight:700,textDecoration:"none"}}>Administrar usuarios</a>
+            <a href="/operador" target="_blank" rel="noopener noreferrer" style={{display:"inline-block",padding:"12px 18px",background:"#15803d",color:"white",borderRadius:8,fontWeight:700,textDecoration:"none"}}>Abrir portal de matriculación</a>
+          </div>
+        </section>
         <details open style={{ ...tarjeta, marginBottom: "24px" }}>
           <summary style={{ cursor: "pointer", fontWeight: "bold", fontSize: "18px", color: "#172033" }}>
             Identidad visual — Logo RENACLI
