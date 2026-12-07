@@ -30,7 +30,7 @@ export default function AlertaVencimientoDominio({ dominio, fecha, dias, oficial
   const [nuevaFecha,setNuevaFecha] = useState<string|null>(null)
   const [tilde,setTilde] = useState(false)
   const [errorMarca,setErrorMarca] = useState("")
-  const alerta = dias !== null && dias <= 30
+  const alerta = dias !== null && dias <= 20
   useEffect(() => {
     const m = leerMarca(clave,ciclo)
     setMarca(m)
