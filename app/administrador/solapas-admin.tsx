@@ -66,7 +66,7 @@ export default function SolapasAdmin(){
   }
   return <nav aria-label="Secciones de administración" className="sticky top-0 z-30 border-b-2 border-[#0d5689] bg-[#dce7ef] px-2 pt-2 shadow-sm sm:px-4 print:hidden">
     <div className="mx-auto w-full">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-1"><p className="text-xs font-bold tracking-wide text-slate-600">RENACLI · ADMINISTRACIÓN</p><a href="https://test.enfriar.com.ar/" target="_blank" rel="noopener noreferrer" className="rounded-lg border border-orange-400 bg-orange-100 px-3 py-2 text-xs font-extrabold text-orange-900 hover:bg-orange-200">Laboratorio RENACLI TEST · Instalar</a></div>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-1"><p className="text-xs font-bold tracking-wide text-slate-600">RENACLI · ADMINISTRACIÓN</p><a href="https://test.renacli.com.ar/" target="_blank" rel="noopener noreferrer" className="rounded-lg border border-orange-400 bg-orange-100 px-3 py-2 text-xs font-extrabold text-orange-900 hover:bg-orange-200">Laboratorio RENACLI TEST · Instalar</a></div>
       <div className="grid w-full grid-cols-3 gap-x-2 gap-y-3 pt-3 pb-0 sm:grid-cols-5 xl:grid-cols-[repeat(15,minmax(0,1fr))]">
         {secciones.map(solapa)}
       </div>
