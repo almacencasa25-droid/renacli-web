@@ -68,8 +68,9 @@ begin
    if v_dni !~ '^[0-9]{7,8}$' or length(v_motivo) not between 5 and 300 then raise exception 'DNI o motivo inválido'; end if;
    if exists(select 1 from public.matriculados where id<>p_id and regexp_replace(coalesce(dni,''),'[^0-9]','','g')=v_dni) then raise exception 'DNI existente'; end if;
    -- No tocar claves, vinculaciones ni identificadores de matrícula.
-   update public.matriculados set dni=v_dni where id=p_id;
-   v_detalle:=jsonb_build_object('dni_anterior',m.dni,'dni_nuevo',v_dni,'motivo',v_motivo);
+   if (p_datos ? 'nombre' and length(btrim(coalesce(p_datos->>'nombre',''))) not between 3 and 150) or (p_datos ? 'localidad' and length(btrim(coalesce(p_datos->>'localidad',''))) not between 2 and 120) or (p_datos ? 'provincia' and length(btrim(coalesce(p_datos->>'provincia',''))) not between 2 and 120) then raise exception 'Datos inválidos'; end if;
+   update public.matriculados set dni=v_dni, apellido_nombre=case when p_datos ? 'nombre' then left(btrim(p_datos->>'nombre'),150) else apellido_nombre end,telefono=case when p_datos ? 'telefono' then left(p_datos->>'telefono',60) else telefono end,email=case when p_datos ? 'email' then left(p_datos->>'email',200) else email end,domicilio=case when p_datos ? 'domicilio' then left(p_datos->>'domicilio',250) else domicilio end,localidad=case when p_datos ? 'localidad' then left(btrim(p_datos->>'localidad'),120) else localidad end,provincia=case when p_datos ? 'provincia' then left(btrim(p_datos->>'provincia'),120) else provincia end where id=p_id;
+   v_detalle:=jsonb_build_object('dni_anterior',m.dni,'dni_nuevo',v_dni,'motivo',v_motivo,'datos_anteriores',jsonb_build_object('nombre',m.apellido_nombre,'telefono',m.telefono,'email',m.email,'domicilio',m.domicilio,'localidad',m.localidad,'provincia',m.provincia),'datos_nuevos',p_datos - 'motivo');
   elsif p_accion='suspender' then
    if not u.permiso_suspender or m.estado is distinct from 'vigente' then raise exception 'Operación no autorizada'; end if;
    v_motivo:=btrim(coalesce(p_datos->>'motivo',''));
