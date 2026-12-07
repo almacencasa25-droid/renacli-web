@@ -2516,9 +2516,15 @@ export default async function AdministradorPage({
             <a href="/operador" target="_blank" rel="noopener noreferrer" style={{display:"inline-block",padding:"12px 18px",background:"#15803d",color:"white",borderRadius:8,fontWeight:700,textDecoration:"none"}}>Abrir portal de matriculación</a>
           </div>
         </section>
-        <details open style={{ ...tarjeta, marginBottom: "24px" }}>
+        <section style={{...tarjeta,marginBottom:"24px",borderLeft:"5px solid #0f766e"}}>
+          <h2 style={{fontSize:18,fontWeight:"bold",color:"#0f766e"}}>Copias de seguridad</h2>
+          <p style={{color:"#475569",margin:"10px 0"}}>Configuración de respaldos externos, retención y horario. Consultá el estado de la integración de Google Drive.</p>
+          <a href="/administrador/respaldos" style={{display:"inline-block",padding:"12px 18px",background:"#0f766e",color:"white",borderRadius:8,fontWeight:700,textDecoration:"none"}}>Gestionar copias de seguridad</a>
+        </section>
+        <p style={{fontWeight:700,color:"#475569",margin:"18px 0 10px"}}>Ajustes avanzados de identidad y contacto · desplegá solo lo que necesites modificar.</p>
+        <details open={parametros.logo_guardado === "1" || !!parametros.logo_error} style={{ ...tarjeta, marginBottom: "24px", borderLeft:"5px solid #64748b" }}>
           <summary style={{ cursor: "pointer", fontWeight: "bold", fontSize: "18px", color: "#172033" }}>
-            Identidad visual — Logo RENACLI
+            Identidad visual — Logo RENACLI · Desplegar
           </summary>
           <p style={{ color: "#64748b", marginTop: "14px", lineHeight: 1.5 }}>
             Subí un PNG con fondo transparente. Se ajustará automáticamente al encabezado sin deformarse.
@@ -2548,9 +2554,9 @@ export default async function AdministradorPage({
           </form>
         </details>
 
-        <details open style={{ ...tarjeta, marginBottom: "24px" }}>
+        <details open={parametros.icono_guardado === "1" || !!parametros.icono_error} style={{ ...tarjeta, marginBottom: "24px", borderLeft:"5px solid #64748b" }}>
           <summary style={{ cursor: "pointer", fontWeight: "bold", fontSize: "18px", color: "#172033" }}>
-            Ícono de la aplicación RENACLI Credencial
+            Ícono de la aplicación RENACLI Credencial · Desplegar
           </summary>
           <p style={{ color: "#64748b", marginTop: "14px", lineHeight: 1.5 }}>
             Elegí una imagen PNG cuadrada de 192 a 2048 píxeles y hasta 2 MB.
@@ -2569,7 +2575,7 @@ export default async function AdministradorPage({
           </form>
         </details>
 
-        <details open
+        <details open={parametros.config_guardada === "1" || !!parametros.config_error}
           style={{
             ...tarjeta,
             marginBottom: "24px",
@@ -2583,7 +2589,7 @@ export default async function AdministradorPage({
               color: "#172033",
             }}
           >
-            Datos de contacto públicos
+            Datos de contacto públicos · Desplegar
           </summary>
 
           <p
