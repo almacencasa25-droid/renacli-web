@@ -3,8 +3,10 @@
 import { useRef, useState } from "react"
 
 type CopyKind = "link" | "message"
+type Comercial={procedencia_tramite?:string|null;arancel_snapshot?:number|string|null;descuento_snapshot?:number|string|null;beneficio_snapshot?:string|null;promocion_snapshot?:string|null;solicitud_vence_en?:string|null}
+const pesos=(n:unknown)=>new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS"}).format(Number(n))
 
-export default function EnlacePago({ enlace, matricula, importe, titular, concepto = "Pago de matriculación", transferencia = false }: { enlace: string; matricula?: string; importe?: string; titular?: string; concepto?: string; transferencia?: boolean }) {
+export default function EnlacePago({ enlace, matricula, importe, titular, concepto = "Pago de matriculación", transferencia = false, comercial }: { enlace: string; matricula?: string; importe?: string; titular?: string; concepto?: string; transferencia?: boolean; comercial?: Comercial }) {
   const input = useRef<HTMLInputElement>(null)
   const preview = useRef<HTMLTextAreaElement>(null)
   const [status, setStatus] = useState<{ kind: CopyKind; result: "copied" | "manual" } | null>(null)
@@ -17,7 +19,11 @@ export default function EnlacePago({ enlace, matricula, importe, titular, concep
     "",
     ...(titular ? ["*Titular:* " + titular] : []),
     "*Matrícula:* " + (matricula || ""),
+    ...(transferencia&&comercial?.procedencia_tramite==="enfriar"?["*Gestión del trámite:* A través de ENFRI.AR"]:[]),
+    ...(transferencia&&comercial?.arancel_snapshot!=null?["*Arancel original:* "+pesos(comercial.arancel_snapshot),"*"+(comercial.promocion_snapshot||(comercial.beneficio_snapshot==="enfriar"?"Beneficio ENFRI.AR":comercial.beneficio_snapshot==="especial"?"Bonificación especial":"Descuento aplicado"))+":* "+Number(comercial.descuento_snapshot||0)+"% · "+pesos(Number(comercial.arancel_snapshot)*Number(comercial.descuento_snapshot||0)/100)]:[]),
     "*Importe a abonar:* " + (importe || ""),
+    ...(transferencia&&comercial?.solicitud_vence_en?["*Válido hasta:* "+new Date(comercial.solicitud_vence_en).toLocaleString("es-AR",{timeZone:"America/Argentina/Buenos_Aires"})]:[]),
+    ...(transferencia&&comercial?.procedencia_tramite==="enfriar"?["El beneficio ENFRI.AR solo aplica a primeras matriculaciones y no es acumulable con promociones de RENACLI."]:[]),
     "",
     transferencia ? "*Ingresá al enlace para consultar los datos de la cuenta, realizar la transferencia desde tu banco o billetera y avisarnos cuando hayas abonado:*" : "*Realizá tu pago de forma segura a través de Mercado Pago:*",
     enlace,
