@@ -40,7 +40,7 @@ async function crearOrden(form:FormData){
  const {data:mat,error:matError}=await supabase.from("matriculados").select("id,estado,numero_matricula,fecha_emision,fecha_vencimiento,fecha_ultima_acreditacion").eq("numero_matricula",ref).maybeSingle()
  if(matError||!mat||mat.estado!=="vigente"||!mat.fecha_vencimiento)result("referencia")
  const codigo=mat.fecha_emision&&mat.fecha_ultima_acreditacion>mat.fecha_emision?"renovacion":"alta"
- const {data:tarifa,error:tarifaError}=await supabase.from("renacli_valores").select("importe,descuento").eq("codigo",codigo).maybeSingle()
+ const {data:tarifa,error:tarifaError}=await supabase.from("renacli_valores_vigentes").select("importe,descuento").eq("codigo",codigo).maybeSingle()
  if(tarifaError)result("base")
  if(tarifa&&Number(tarifa.descuento)===100)result("bonificar")
  const importe=importeStr?Number(importeStr):tarifa?.importe!=null?Math.round(Number(tarifa.importe)*(100-Number(tarifa.descuento)))/100:0
