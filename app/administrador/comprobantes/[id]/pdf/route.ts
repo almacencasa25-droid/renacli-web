@@ -9,7 +9,7 @@ export async function GET(_req:Request,{params}:{params:Promise<{id:string}>}){
  if(!await autorizadoEconomia())return new Response("Acceso no autorizado",{status:401})
  const {id}=await params
  if(!uuid.test(id))return new Response("No encontrado",{status:404})
- const {data:o,error}=await dbEconomia().from("renacli_ordenes_pago").select("id,estado,importe,matricula_snapshot,vencimiento_snapshot,fecha_contable,medio_contable,pagado_en,comprobante_numero,comprobante_emitido_en,comprobante_titular,comprobante_concepto").eq("id",id).maybeSingle()
+ const {data:o,error}=await dbEconomia().from("renacli_ordenes_pago").select("id,estado,importe,matricula_snapshot,vencimiento_snapshot,fecha_contable,medio_contable,pagado_en,comprobante_numero,comprobante_emitido_en,comprobante_titular,comprobante_concepto,procedencia_tramite,arancel_snapshot,descuento_snapshot,beneficio_snapshot,promocion_snapshot").eq("id",id).maybeSingle()
  if(error)return new Response("No disponible",{status:503})
  if(!o?.comprobante_numero||!["aplicado","pagado","pagado_manual","bonificado"].includes(o.estado))return new Response("Comprobante no disponible",{status:404})
  const bon=o.estado==="bonificado"
@@ -28,6 +28,14 @@ export async function GET(_req:Request,{params}:{params:Promise<{id:string}>}){
  const fields=[
  ["Titular",o.comprobante_titular],["Matrícula",o.matricula_snapshot],["Concepto",o.comprobante_concepto==="Alta"?"Matriculación":o.comprobante_concepto],["Fecha de emisión",fechaCorta(o.comprobante_emitido_en)],["Fecha de pago",bon?"No corresponde":fechaCorta(o.fecha_contable||o.pagado_en)],["Medio",bon?"Bonificación 100%":o.medio_contable||"Mercado Pago"],["Período hasta",fechaCorta(o.vencimiento_snapshot)]]
  for(const [label,value] of fields){draw(label,42,y,10,bold,gray);const lines=wrap(value,bold,13,338).slice(0,3);for(let i=0;i<lines.length;i++)draw(lines[i],198,y-i*15,13,bold);y-=Math.max(37,lines.length*15+15)}
+ if(o.arancel_snapshot!=null){
+  const desc=Number(o.descuento_snapshot||0)
+  const label=o.promocion_snapshot||(o.beneficio_snapshot==="enfriar"?"Beneficio ENFRI.AR":o.beneficio_snapshot==="especial"?"Bonificación especial":"Descuento aplicado")
+  if(o.procedencia_tramite==="enfriar"){draw("Gestión: a través de ENFRI.AR",42,y,11,bold,navy);y-=16}
+  draw("Arancel original: "+dinero(o.arancel_snapshot),42,y,10,normal,gray);y-=14
+  for(const linea of wrap(label+": "+desc+"% · "+dinero(Number(o.arancel_snapshot)*desc/100),normal,10,500).slice(0,2)){draw(linea,42,y,10,normal,gray);y-=13}
+  if(o.procedencia_tramite==="enfriar"){draw("Beneficio exclusivo de altas; no acumulable con promociones.",42,y,9,normal,gray);y-=13}
+ }
  y-=5
  page.drawRectangle({x:42,y:y-48,width:511,height:65,color:light})
  draw(bon?"TOTAL A ABONAR":"TOTAL ABONADO",56,y-10,11,bold,gray)
