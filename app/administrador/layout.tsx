@@ -1,3 +1,4 @@
+import AlertaVencimientoDominio from "@/components/alerta-vencimiento-dominio"
 import { Suspense, type ReactNode } from "react"
 import { cookies } from "next/headers"
 import { createHash, timingSafeEqual } from "node:crypto"
@@ -9,7 +10,7 @@ export default async function AdministradorLayout({children}:{children:ReactNode
   const esperado=Buffer.from(createHash("sha256").update(password||"").digest("hex"))
   const recibido=Buffer.from(token)
   const autorizado=!!password&&recibido.length===esperado.length&&timingSafeEqual(recibido,esperado)
-  return <>{autorizado&&<><Suspense fallback={null}><SolapasAdmin/></Suspense><div style={{padding:"0 12px"}}><Suspense fallback={<p style={{fontSize:12}}>Consultando vencimiento del dominio…</p>}><AvisoDominio/></Suspense></div></>}{children}</>
+  return <>{autorizado&&<><div style={{padding:"0 12px"}}><Suspense fallback={<p style={{fontSize:12}}>Consultando vencimiento del dominio…</p>}><AvisoDominio/></Suspense></div><Suspense fallback={null}><SolapasAdmin/></Suspense></>}{children}</>
 }
 
 type EventoDominio = { eventAction?: string; eventDate?: string }
@@ -49,9 +50,9 @@ async function AvisoDominio() {
   const urgente = dias !== null && dias <= 7
   const cercano = dias !== null && dias <= 30
   const anticipado = dias !== null && dias <= 60
-  const color = urgente ? "#991b1b" : !oficial || anticipado ? "#92400e" : "#166534"
-  const fondo = urgente ? "#fef2f2" : !oficial || anticipado ? "#fffbeb" : "#f0fdf4"
-  const estado = !oficial ? "Vencimiento pendiente de confirmar en NIC Argentina" : dias === null ? "Sin fecha" : dias < 0 ? "Dominio vencido según el registro" : dias === 0 ? "VENCE HOY" : urgente ? "RENOVAR CON URGENCIA" : cercano ? "Ya podés renovar el dominio" : anticipado ? "Próximo a entrar en período de renovación" : "Dominio: vencimiento controlado"
+  const color = urgente ? "#991b1b" : !oficial ? "#92400e" : cercano ? "#9a3412" : anticipado ? "#92400e" : "#166534"
+  const fondo = urgente ? "#fef2f2" : !oficial ? "#fffbeb" : cercano ? "#fff7ed" : anticipado ? "#fffbeb" : "#f0fdf4"
+  const estado = !oficial ? "Vencimiento pendiente de confirmar en NIC Argentina" : dias === null ? "Sin fecha" : dias < 0 ? "Dominio vencido según el registro" : dias === 0 ? "VENCE HOY" : urgente ? "RENOVAR CON URGENCIA" : dias <= 15 ? "IMPORTANTE: renovar antes del vencimiento" : cercano ? "Ya podés renovar el dominio" : anticipado ? "Próximo a entrar en período de renovación" : "Dominio: vencimiento controlado"
   return (
     <section aria-label="Control de vencimiento del dominio" style={{margin:"12px auto 20px",maxWidth:"1100px",width:"100%",boxSizing:"border-box",border:"1px solid "+color,borderLeft:"5px solid "+color,borderRadius:12,padding:"14px 16px",background:fondo,color:"#172033",fontSize:"14px",lineHeight:1.5}}>
       <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",justifyContent:"space-between",gap:12}}>
@@ -64,6 +65,7 @@ async function AvisoDominio() {
         <a href="https://tramitesadistancia.gob.ar/" target="_blank" rel="noopener noreferrer" style={{display:"inline-block",padding:"10px 14px",borderRadius:8,background:color,color:"#fff",fontWeight:700,textDecoration:"none"}}>Consultar / renovar en TAD</a>
       </div>
       <p style={{margin:"8px 0 0",fontSize:12}}>{oficial ? "Consulta automática a RDAP de NIC Argentina al ingresar al panel (caché de hasta una hora). Confirmá el estado del trámite en TAD." : "No se pudo obtener la fecha oficial de vencimiento. Verificala en TAD; no se presupone que el dominio esté vigente."} Renovación habilitada desde 30 días antes del vencimiento. El aviso no realiza pagos automáticos.</p>
+      <AlertaVencimientoDominio dominio={dominio} fecha={mostrarFechaDominio(fecha)} dias={dias} oficial={oficial}/>
     </section>
   )
 }
