@@ -69,8 +69,12 @@ async function AvisoDominio() {
   const fecha = vencimiento ?? referenciaAnterior
   const hoy = new Intl.DateTimeFormat("sv-SE", {timeZone:"America/Argentina/Buenos_Aires",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())
   const dias = fecha ? Math.round((Date.parse(fecha + "T00:00:00Z") - Date.parse(hoy + "T00:00:00Z")) / 86400000) : null
+  // Mantener el administrador despejado cuando el vencimiento oficial no es próximo.
+  if (oficial && dias !== null && dias > 20) {
+    return <div role="status" aria-label="Vencimiento del dominio" style={{display:"flex",justifyContent:"center",alignItems:"center",gap:6,margin:"6px auto",maxWidth:"1100px",padding:"5px 10px",borderRadius:8,background:"#f0fdf4",color:"#166534",fontSize:13,fontWeight:700,lineHeight:1.35}}>NIC Argentina · Faltan {dias} días</div>
+  }
   const urgente = dias !== null && dias <= 7
-  const cercano = dias !== null && dias <= 30
+  const cercano = dias !== null && dias <= 20
   const anticipado = dias !== null && dias <= 60
   const color = urgente ? "#991b1b" : !oficial ? "#92400e" : cercano ? "#9a3412" : anticipado ? "#92400e" : "#166534"
   const fondo = urgente ? "#fef2f2" : !oficial ? "#fffbeb" : cercano ? "#fff7ed" : anticipado ? "#fffbeb" : "#f0fdf4"
