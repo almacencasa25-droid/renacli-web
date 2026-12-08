@@ -89,6 +89,7 @@ type Props = {
     eliminado?: string
     eliminar?: string
     confirmar_eliminar?: string
+    intentos?: string
   }>
 }
 
@@ -1648,6 +1649,7 @@ function mensajeError(
   return null
 }
 
+async function guardarIntentosOperador(f:FormData){"use server";if(!(await estaAutorizado())||process.env.VERCEL_ENV==="preview")redirect("/administrador/evaluaciones");const n=Number(f.get("intentos_operador"));if(!Number.isInteger(n)||n<1||n>100||f.get("confirmar")!=="si")redirect("/administrador/evaluaciones?intentos=error");const r=await obtenerSupabaseAdmin().from("evaluacion_configuraciones").update({intentos_operador:n}).eq("tipo_evaluacion","general").eq("activa",true).select("tipo_evaluacion");redirect("/administrador/evaluaciones?intentos="+(!r.error&&r.data?.length===1?"ok":"error"))}
 export default async function EvaluacionesPage({
   searchParams,
 }: Props) {
@@ -1695,6 +1697,7 @@ export default async function EvaluacionesPage({
     obtenerUltimasEvaluaciones(),
   ])
 
+  const intentosOperador=await obtenerSupabaseAdmin().from("evaluacion_configuraciones").select("intentos_operador").eq("tipo_evaluacion","general").eq("activa",true).maybeSingle()
   const errorVisible =
     mensajeError(
       parametros.error
@@ -1838,6 +1841,7 @@ export default async function EvaluacionesPage({
           </a>
         </div>
 
+        <details className="mt-6 rounded-xl border border-amber-300 bg-white p-4"><summary className="cursor-pointer font-bold text-slate-900">Configuración protegida · intentos automáticos de operadores</summary><p className="mt-3 text-sm">Solo afecta evaluaciones nuevas. Los intentos autorizados previamente se conservan. No modifiques este valor si el sistema funciona correctamente.</p>{parametros.intentos&&<p className="mt-2 font-semibold">{parametros.intentos==="ok"?"Configuración guardada.":"No se pudo guardar la configuración."}</p>}<form action={guardarIntentosOperador} className="mt-3 space-y-3"><label className="block">Intentos permitidos<input className="ml-3 rounded border bg-slate-100 p-2" type="number" name="intentos_operador" min={1} max={100} required defaultValue={intentosOperador.data?.intentos_operador||3}/></label><label className="block"><input type="checkbox" name="confirmar" value="si" required/> Confirmo cambiar los intentos de nuevas evaluaciones.</label><button className="rounded bg-blue-800 px-4 py-2 font-bold text-white">Guardar configuración</button></form></details>
         {parametros.generado ===
           "1" &&
           parametros.codigo && (

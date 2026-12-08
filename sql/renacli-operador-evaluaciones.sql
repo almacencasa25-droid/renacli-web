@@ -12,7 +12,7 @@ begin
  select coalesce(jsonb_agg(to_jsonb(x) order by x.consulta_id desc),'[]'::jsonb) into res from (
  select c.id as consulta_id,c.numero_tramite as tramite,c.dni_evaluacion as dni,c.nombre,c.email,c.telefono,
  e.id as evaluacion_id,e.codigo,e.online_habilitada as habilitada,e.aprobado,e.estado as estado_examen,e.porcentaje,
- coalesce(e.intentos_maximos,maximos,3) as maximos,coalesce(i.usados,0) as usados,
+ case when e.online_habilitada or coalesce(i.usados,0)>0 or e.aprobado is not null then e.intentos_maximos else coalesce(maximos,3) end as maximos,coalesce(i.usados,0) as usados,
  (e.estado='finalizada' and e.aprobado is true) as aprobado_final,
  (select m.id from public.matriculados m where m.consulta_origen_id=c.id or (e.id is not null and m.evaluacion_ingreso_id=e.id) or regexp_replace(coalesce(m.dni,''),'[^0-9]','','g')=c.dni_evaluacion order by m.id limit 1) as matriculado_id
  from public.consultas_contacto c

@@ -1,6 +1,7 @@
 "use client"
 import {useEffect,useState,useRef} from "react"
-import {abrirBase,guardarLocal,restaurarEjemplos,nuevoRegistro,type RegistroPrueba,type Datos,type Paso} from "./base-local-prueba"
+import {abrirBase,guardarLocal,restaurarEjemplos,nuevoRegistro,guardarEvaluacionLocal,matricularEvaluacionLocal,restaurarEvaluaciones,type RegistroPrueba,type Datos,type Paso} from "./base-local-prueba"
+import {estadoEvaluacion,altaEvaluacion,type EvaluacionOperador} from "./evaluaciones-tipos"
 import PortalVista,{type Parametros,type OperadorVista,type AdaptadorPrueba} from "./portal-vista"
 type Permisos={alta:boolean;editar:boolean;acreditar:boolean;suspender:boolean}
 const pasos: Paso[]=["datos","revisar","foto","disponibilidad","clave","entrega","vincular","solicitud","enviar","pago","aceptacion","bienvenida","final"]
@@ -16,9 +17,9 @@ const valor=(f:FormData,k:string)=>String(f.get(k)||"").trim()
 const claves=["nombre","dni","telefono","email","domicilio","localidad","provincia"]
 const datosValidos=(d:Datos)=>/^[0-9]{7,8}$/.test(d.dni||"")&&(d.nombre||"").length>=3&&(d.telefono||"").length>=6&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email||"")&&(d.domicilio||"").length>=3&&(d.localidad||"").length>=2&&(d.provincia||"").length>=2
 export default function ModoPrueba({owner,nombre,usuario,color,permisos}:{owner:string;nombre:string;usuario:string;color:number|null;permisos:Permisos}){
- const [p,setP]=useState<Parametros>({}),[registros,setRegistros]=useState<RegistroPrueba[]>([]),[lista,setLista]=useState(false),[aviso,setAviso]=useState("")
- const db=useRef<IDBDatabase|null>(null),busy=useRef(false),rowsRef=useRef<RegistroPrueba[]>([])
- useEffect(()=>{let activo=true;let abierta:IDBDatabase|null=null;abrirBase(owner).then(x=>{abierta=x.db;if(!activo){x.db.close();return}db.current=x.db;rowsRef.current=x.registros;setRegistros(x.registros);setLista(true)}).catch(()=>{if(activo)setAviso("No se pudo abrir la base local. Revisá el almacenamiento del navegador y recargá.")});return()=>{activo=false;abierta?.close();db.current=null}},[owner])
+ const [p,setP]=useState<Parametros>({}),[registros,setRegistros]=useState<RegistroPrueba[]>([]),[lista,setLista]=useState(false),[evaluaciones,setEvaluaciones]=useState<EvaluacionOperador[]>([]),[aviso,setAviso]=useState("")
+ const db=useRef<IDBDatabase|null>(null),busy=useRef(false),rowsRef=useRef<RegistroPrueba[]>([]),evalRef=useRef<EvaluacionOperador[]>([])
+ useEffect(()=>{let activo=true;let abierta:IDBDatabase|null=null;abrirBase(owner).then(x=>{abierta=x.db;if(!activo){x.db.close();return}db.current=x.db;rowsRef.current=x.registros;setRegistros(x.registros);evalRef.current=x.evaluaciones;setEvaluaciones(x.evaluaciones);setLista(true)}).catch(()=>{if(activo)setAviso("No se pudo abrir la base local. Revisá el almacenamiento del navegador y recargá.")});return()=>{activo=false;abierta?.close();db.current=null}},[owner])
  useEffect(()=>{const check=()=>{if(document.visibilityState!=="visible")return;fetch("/operador/estado-sesion",{cache:"no-store",credentials:"same-origin"}).then(async r=>{if(!r.ok||(await r.json()).modo_prueba!==true)window.location.replace("/operador")}).catch(()=>{})};check();const timer=setInterval(check,30000);document.addEventListener("visibilitychange",check);return()=>{clearInterval(timer);document.removeEventListener("visibilitychange",check)}},[])
  function navegarA(next:Parametros){setAviso("");setP(next);window.scrollTo(0,0)}
  async function guardar(r:RegistroPrueba,next?:Parametros){
@@ -34,6 +35,9 @@ export default function ModoPrueba({owner,nombre,usuario,color,permisos}:{owner:
   const datos=Object.fromEntries(claves.map(k=>[k,(d[k]||"").trim()]))
   if(rowsRef.current.some(r=>r.numerada&&r.datos.dni===datos.dni))return rechazar("Ese DNI ya está registrado. Revisá los datos.")
   const r={...nuevoRegistro(),datos,vence:vencimiento(),numerada:true,paso:"foto" as Paso}
+  const e=evalRef.current.find(x=>String(x.evaluacion_id)===p.evaluacion&&x.aprobado_final&&!x.matriculado_id)
+  if(p.evaluacion||evalRef.current.some(x=>x.dni===datos.dni)){if(!e||e.dni!==datos.dni)return rechazar("Evaluación pendiente: ingresá por Evaluaciones.")
+   if(!db.current||busy.current)return false;busy.current=true;try{const nuevo={...r,evaluacion_id:String(e.evaluacion_id)};await matricularEvaluacionLocal(db.current,nuevo,e);rowsRef.current=[...rowsRef.current,nuevo];setRegistros(rowsRef.current);evalRef.current=evalRef.current.map(x=>x.consulta_id===e.consulta_id?{...x,matriculado_id:nuevo.id}:x);setEvaluaciones(evalRef.current);navegarA({...urlFicha(nuevo.id),resultado:"guardado"});return true}catch{return rechazar("No se pudo guardar la matriculación de prueba.")}finally{busy.current=false}}
   return guardar(r,{...urlFicha(r.id),resultado:"guardado"})
  }
  async function generarClave(id:string|number){
@@ -103,7 +107,7 @@ export default function ModoPrueba({owner,nombre,usuario,color,permisos}:{owner:
  async function reiniciar(){
   if(!db.current||busy.current||!window.confirm("¿Borrar los ejercicios de esta PC y restaurar los dos técnicos ficticios? No se modifica RENACLI real."))return
   busy.current=true
-  try{const items=await restaurarEjemplos(db.current);rowsRef.current=items;setRegistros(items);navegarA({})}catch{rechazar("No se pudo reiniciar la base local.")}finally{busy.current=false}
+  try{const items=await restaurarEjemplos(db.current);rowsRef.current=items;setRegistros(items);const ev=await restaurarEvaluaciones(db.current);evalRef.current=ev;setEvaluaciones(ev);navegarA({})}catch{rechazar("No se pudo reiniciar la base local.")}finally{busy.current=false}
  }
  const u:OperadorVista={nombre,usuario,color_tema:color,permiso_alta:permisos.alta,permiso_editar:permisos.editar,permiso_acreditar:permisos.acreditar,permiso_suspender:permisos.suspender}
  const id=p.id||"",r=registros.find(x=>x.id===id&&x.numerada)
@@ -114,6 +118,10 @@ export default function ModoPrueba({owner,nombre,usuario,color,permisos}:{owner:
  const q=(p.q||"").trim().toLocaleLowerCase("es-AR"),rows=p.buscar&&q.length>=3?registros.filter(x=>x.numerada&&[x.datos.nombre,x.datos.dni,x.matricula].some(v=>String(v||"").toLocaleLowerCase("es-AR").includes(q))).slice(0,10).map(x=>({id:x.id,numero_matricula:x.matricula,apellido_nombre:x.datos.nombre,estado:x.suspendida?"suspendida":"vigente"})):[]
  const pendientes=registros.filter(x=>x.numerada&&x.paso!=="final"&&!x.suspendida),page=Math.max(0,Math.min(10000,Math.floor(Number(p.pagina)||0)))
  const pending=p.pendientes?pendientes.slice(page*30,page*30+30).map(x=>({matriculado_id:x.id,matricula:x.matricula,apellido_nombre:x.datos.nombre,etapa:etapa(x),estado_pago:pagoAcreditado(x)?"pagado_manual":pagoCreado(x)?"pendiente":"sin_orden",importe:pagoCreado(x)?Number(x.importe):null,condiciones_aceptadas:condiciones(x)})):[]
- const prueba:AdaptadorPrueba={navegar,formulario,alta,clave:generarClave,continuarClave,claveInicial:r?.paso==="entrega"?"XXXXXXXX":undefined,reiniciar,abrirPago:()=>window.alert("MODO PRUEBA. Enlace de pago ficticio: no contiene cuentas bancarias ni permite realizar pagos."),listo:lista,aviso}
- return <PortalVista p={p} u={u} id={id} page={page} m={m} t={t} c={c} o={o} altaOperador={!!r} error={false} rows={rows} pending={pending} count={lista?pendientes.length:null} prueba={prueba}/>
+ async function guardarExamen(e:EvaluacionOperador){if(!db.current||busy.current)return false;busy.current=true;try{await guardarEvaluacionLocal(db.current,e);evalRef.current=evalRef.current.map(x=>x.consulta_id===e.consulta_id?e:x);setEvaluaciones(evalRef.current);return true}catch{return rechazar("No se pudo guardar la evaluación local.")}finally{busy.current=false}}
+ async function habilitarExamen(id:string){const e=evalRef.current.find(x=>String(x.consulta_id)===id);if(!permisos.alta||!e||estadoEvaluacion(e)!=="sin_habilitar")return false;return guardarExamen({...e,evaluacion_id:"EVAL-"+crypto.randomUUID(),codigo:"RNC-EVAL-XXXXXX",habilitada:true,estado_examen:"generada",maximos:3})}
+ async function simularExamen(id:string,ok:boolean){const e=evalRef.current.find(x=>String(x.consulta_id)===id);if(!permisos.alta||!e||!e.habilitada||e.aprobado_final||e.usados>=e.maximos||e.matriculado_id)return false;return guardarExamen({...e,estado_examen:"finalizada",aprobado:ok,aprobado_final:ok,porcentaje:ok?90:60,usados:e.usados+1})}
+ const elegida=evaluaciones.find(e=>String(e.evaluacion_id)===p.evaluacion&&e.aprobado_final&&!e.matriculado_id)
+ const prueba:AdaptadorPrueba={navegar,formulario,alta,evaluaciones:{datos:{registros:evaluaciones,intentos:3},habilitar:habilitarExamen,simular:simularExamen},clave:generarClave,continuarClave,claveInicial:r?.paso==="entrega"?"XXXXXXXX":undefined,reiniciar,abrirPago:()=>window.alert("MODO PRUEBA. Enlace de pago ficticio: no contiene cuentas bancarias ni permite realizar pagos."),listo:lista,aviso}
+ return <PortalVista altaEvaluacion={elegida?altaEvaluacion(elegida):null} p={p} u={u} id={id} page={page} m={m} t={t} c={c} o={o} altaOperador={!!r} error={false} rows={rows} pending={pending} count={lista?pendientes.length:null} prueba={prueba}/>
 }
