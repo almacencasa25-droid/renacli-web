@@ -19,10 +19,14 @@ export type Intento={state:string;verifier:string;email:string;config:string;exp
 export type Codigo=Intento&{code:string}
 export const cookieOptions={httpOnly:true,secure:true,sameSite:"lax" as const,path:COOKIE_PATH,maxAge:600}
 export function validarIntento(s:string):Intento{const x=JSON.parse(descifrar(s,"oauth-state"));if(typeof x.state!=="string"||typeof x.verifier!=="string"||typeof x.config!=="string"||typeof x.email!=="string"||!Number.isFinite(x.exp)||x.exp<Date.now())throw Error("Autorización vencida");return x}
-async function json(url:string,init:RequestInit){const r=await fetch(url,{...init,cache:"no-store",signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error("Google HTTP "+r.status);return r.json()}
-export async function intercambiar(id:string,secret:string,code:string,verifier:string){const x=await json(tokenEndpoint,{method:"POST",body:new URLSearchParams({client_id:id,client_secret:secret,code,code_verifier:verifier,redirect_uri:CALLBACK,grant_type:"authorization_code"})});if(typeof x.refresh_token!=="string"||!x.refresh_token)throw Error("Google no concedió acceso persistente");return x.refresh_token as string}
-export async function renovar(id:string,secret:string,refresh:string){const x=await json(tokenEndpoint,{method:"POST",body:new URLSearchParams({client_id:id,client_secret:secret,refresh_token:refresh,grant_type:"refresh_token"})});if(typeof x.access_token!=="string"||!x.access_token)throw Error("Google no concedió acceso");return x.access_token as string}
-export async function identidad(access:string){const h={Authorization:"Bearer "+access};const x=await json("https://openidconnect.googleapis.com/v1/userinfo",{headers:h});if(x.email_verified!==true||typeof x.email!=="string"||typeof x.sub!=="string")throw Error("Cuenta no verificada");return {email:x.email.toLowerCase(),sub:x.sub}}
+const codigosGoogle=new Set(["invalid_client","invalid_grant","invalid_request","invalid_scope","unauthorized_client","access_denied","insufficientPermissions","insufficientFilePermissions","accessNotConfigured","storageQuotaExceeded","rateLimitExceeded","userRateLimitExceeded","SERVICE_DISABLED","ACCESS_TOKEN_SCOPE_INSUFFICIENT","PERMISSION_DENIED","UNAUTHENTICATED","notFound","quotaExceeded"])
+export class ErrorDrive extends Error{constructor(public codigo:string){super(codigo)}}
+async function verificarRespuesta(r:Response){if(r.ok)return;let code="";try{const x=await r.json();const candidatos=[typeof x.error==="string"?x.error:null,x.error?.errors?.[0]?.reason,x.error?.details?.[0]?.reason,x.error?.status];code=candidatos.find(v=>typeof v==="string"&&codigosGoogle.has(v))||""}catch{}throw new ErrorDrive("http_"+r.status+(code?"_"+code:""))}
+async function json(url:string,init:RequestInit){const r=await fetch(url,{...init,cache:"no-store",signal:AbortSignal.timeout(15000)});await verificarRespuesta(r);return r.json()}
+export function diagnosticoDrive(e:unknown){if(e instanceof ErrorDrive&&/^[a-zA-Z0-9_]{1,100}$/.test(e.codigo))return e.codigo;if(e instanceof Error&&(e.name==="TimeoutError"||e.name==="AbortError"))return "tiempo";return "interno"}
+export async function intercambiar(id:string,secret:string,code:string,verifier:string){const x=await json(tokenEndpoint,{method:"POST",body:new URLSearchParams({client_id:id,client_secret:secret,code,code_verifier:verifier,redirect_uri:CALLBACK,grant_type:"authorization_code"})});if(typeof x.refresh_token!=="string"||!x.refresh_token)throw new ErrorDrive("sin_refresh");if(typeof x.scope==="string"&&!x.scope.split(/\s+/).includes(driveScope))throw new ErrorDrive("sin_permiso_drive");return x.refresh_token as string}
+export async function renovar(id:string,secret:string,refresh:string){const x=await json(tokenEndpoint,{method:"POST",body:new URLSearchParams({client_id:id,client_secret:secret,refresh_token:refresh,grant_type:"refresh_token"})});if(typeof x.access_token!=="string"||!x.access_token)throw new ErrorDrive("sin_access");if(typeof x.scope==="string"&&!x.scope.split(/\s+/).includes(driveScope))throw new ErrorDrive("sin_permiso_drive");return x.access_token as string}
+export async function identidad(access:string){const h={Authorization:"Bearer "+access};const x=await json("https://openidconnect.googleapis.com/v1/userinfo",{headers:h});if(x.email_verified!==true||typeof x.email!=="string"||typeof x.sub!=="string")throw new ErrorDrive("email_no_verificado");return {email:x.email.toLowerCase(),sub:x.sub}}
 function idValido(id:unknown):id is string{return typeof id==="string"&&/^[A-Za-z0-9_-]{5,200}$/.test(id)}
 export async function probarDrive(access:string,folder?:string|null){
  const headers={Authorization:"Bearer "+access};
@@ -30,12 +34,12 @@ export async function probarDrive(access:string,folder?:string|null){
  if(carpeta){if(!idValido(carpeta))throw Error("Carpeta inválida");const info=await json(driveEndpoint+"/files/"+carpeta+"?fields=id,mimeType,trashed,appProperties",{headers});if(info.trashed||info.mimeType!=="application/vnd.google-apps.folder"||info.appProperties?.renacli!=="respaldo-prueba-v1")throw Error("Carpeta de prueba no disponible")}
  else {const x=await json(driveEndpoint+"/files?fields=id",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({name:"RENACLI — RESPALDOS DE PRUEBA",mimeType:"application/vnd.google-apps.folder",appProperties:{renacli:"respaldo-prueba-v1"}})});carpeta=x.id;if(!idValido(carpeta))throw Error("No se confirmó carpeta")}
  const contenido="RENACLI - PRUEBA DE CONEXIÓN\nSin datos de matriculados.\n"+new Date().toISOString()+"\nControl: "+random();
- const boundary="renacli_"+randomBytes(16).toString("hex");
- const meta=JSON.stringify({name:"RENACLI-prueba-"+new Date().toISOString().replace(/[:.]/g,"-")+".txt",parents:[carpeta],mimeType:"text/plain",appProperties:{renacli:"respaldo-prueba-v1"}});
- const body="--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+meta+"\r\n--"+boundary+"\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n"+contenido+"\r\n--"+boundary+"--\r\n";
- const f=await json("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",{method:"POST",headers:{...headers,"Content-Type":"multipart/related; boundary="+boundary},body});
- if(!idValido(f.id))throw Error("No se confirmó archivo");
+ // Crear metadatos y cargar los bytes por separado para evitar problemas de codificación multipart.
+ const f=await json(driveEndpoint+"/files?fields=id",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({name:"RENACLI-prueba-"+new Date().toISOString().replace(/[:.]/g,"-")+".txt",parents:[carpeta],mimeType:"text/plain",appProperties:{renacli:"respaldo-prueba-v1"}})});
+ if(!idValido(f.id))throw new ErrorDrive("archivo_sin_id");
+ const carga=await fetch("https://www.googleapis.com/upload/drive/v3/files/"+f.id+"?uploadType=media&fields=id",{method:"PATCH",headers:{...headers,"Content-Type":"text/plain; charset=UTF-8"},body:contenido,cache:"no-store",signal:AbortSignal.timeout(15000)});
+ await verificarRespuesta(carga);
  const read=await fetch(driveEndpoint+"/files/"+f.id+"?alt=media",{headers,cache:"no-store",signal:AbortSignal.timeout(15000)});
- if(!read.ok||await read.text()!==contenido)throw Error("La comprobación de lectura no coincide");
+ await verificarRespuesta(read);if(await read.text()!==contenido)throw new ErrorDrive("lectura_distinta");
  return {carpeta,archivo:f.id}
 }

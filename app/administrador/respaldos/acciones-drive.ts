@@ -3,8 +3,8 @@ import {cookies} from "next/headers"
 import {redirect} from "next/navigation"
 import {randomUUID} from "node:crypto"
 import {authEconomia,dbEconomia} from "../economia"
-import {BASE,CALLBACK,STATE_COOKIE,CODE_COOKIE,cookieOptions,habilitado,cifrar,descifrar,random,challenge,driveScope,intercambiar,renovar,identidad,probarDrive,type Codigo} from "./drive"
-const go=(r:string)=>redirect(BASE+"?resultado="+r)
+import {BASE,CALLBACK,STATE_COOKIE,CODE_COOKIE,cookieOptions,habilitado,cifrar,descifrar,random,challenge,driveScope,intercambiar,renovar,identidad,probarDrive,diagnosticoDrive,ErrorDrive,type Codigo} from "./drive"
+const go=(r:string,diagnostico?:string)=>redirect(BASE+"?resultado="+r+(diagnostico?"&diagnostico="+encodeURIComponent(diagnostico):""))
 const text=(f:FormData,k:string)=>String(f.get(k)||"").trim()
 async function autorizado(){await authEconomia();if(!habilitado())go("prueba")}
 export async function guardarGoogle(f:FormData){
@@ -27,30 +27,30 @@ export async function conectarDrive(f:FormData){
 export async function confirmarDrive(){
  await autorizado();const jar=await cookies(),raw=jar.get(CODE_COOKIE)?.value||"";
  jar.set(CODE_COOKIE,"",{...cookieOptions,maxAge:0});
- let result="drive_error";
+ let result="drive_error",etapa="autorizacion",diagnostico="";
  try{
-  const x:Codigo=JSON.parse(descifrar(raw,"oauth-code"));if(!x.code||x.exp<Date.now())throw Error("Vencido");
+  if(!raw)throw new ErrorDrive("sin_codigo");const x:Codigo=JSON.parse(descifrar(raw,"oauth-code"));if(!x.code||x.exp<Date.now())throw new ErrorDrive("vencido");etapa="configuracion";
   const db=dbEconomia(),r=await db.from("renacli_drive_conexion").select("*").eq("id",1).maybeSingle(),d=r.data;
   if(r.error||!d||d.configuracion_id!==x.config||!d.cliente_id||!d.cliente_secreto_cifrado)throw Error("Configuración modificada");
-  const secret=descifrar(d.cliente_secreto_cifrado,"cliente"),refresh=await intercambiar(d.cliente_id,secret,x.code,x.verifier),access=await renovar(d.cliente_id,secret,refresh),user=await identidad(access);
+  const secret=descifrar(d.cliente_secreto_cifrado,"cliente");etapa="intercambio";const refresh=await intercambiar(d.cliente_id,secret,x.code,x.verifier);etapa="renovacion";const access=await renovar(d.cliente_id,secret,refresh);etapa="identidad";const user=await identidad(access);
   if(user.email!==x.email){result="cuenta_distinta"}else{
-   const t=await probarDrive(access,d.cuenta_sub===user.sub&&d.cliente_activo_id===d.cliente_id?d.carpeta_id:null);
+   etapa="archivo";const t=await probarDrive(access,d.cuenta_sub===user.sub&&d.cliente_activo_id===d.cliente_id?d.carpeta_id:null);etapa="guardado";
    const saved=await db.from("renacli_drive_conexion").update({cuenta_email:user.email,cuenta_sub:user.sub,cliente_activo_id:d.cliente_id,cliente_activo_secreto_cifrado:cifrar(secret,"activo"),refresh_cifrado:cifrar(refresh,"refresh"),carpeta_id:t.carpeta,archivo_prueba_id:t.archivo,verificado_en:new Date().toISOString(),actualizado_en:new Date().toISOString(),configuracion_id:randomUUID()}).eq("id",1).eq("configuracion_id",x.config).select("id");
    if(saved.error||!saved.data?.length)throw Error("No se confirmó conexión");
    result="drive_ok"
   }
- }catch{}
- go(result)
+ }catch(e){diagnostico=etapa+"_"+diagnosticoDrive(e);console.warn("[RENACLI Drive] prueba fallida:",diagnostico)}
+ go(result,diagnostico)
 }
 export async function comprobarDrive(){
- await autorizado();let result="drive_error";
+ await autorizado();let result="drive_error",etapa="configuracion",diagnostico="";
  try{const db=dbEconomia(),r=await db.from("renacli_drive_conexion").select("*").eq("id",1).maybeSingle(),d=r.data;
  if(r.error||!d?.refresh_cifrado||!d.cliente_activo_id||!d.cliente_activo_secreto_cifrado||!d.carpeta_id)throw Error("Sin conexión");
- const access=await renovar(d.cliente_activo_id,descifrar(d.cliente_activo_secreto_cifrado,"activo"),descifrar(d.refresh_cifrado,"refresh")),u=await identidad(access);
+ etapa="renovacion";const access=await renovar(d.cliente_activo_id,descifrar(d.cliente_activo_secreto_cifrado,"activo"),descifrar(d.refresh_cifrado,"refresh"));etapa="identidad";const u=await identidad(access);
  if(u.sub!==d.cuenta_sub||u.email!==d.cuenta_email)throw Error("Cuenta distinta");
- const t=await probarDrive(access,d.carpeta_id);
+ etapa="archivo";const t=await probarDrive(access,d.carpeta_id);etapa="guardado";
  const saved=await db.from("renacli_drive_conexion").update({archivo_prueba_id:t.archivo,verificado_en:new Date().toISOString(),actualizado_en:new Date().toISOString()}).eq("id",1).eq("configuracion_id",d.configuracion_id).eq("cuenta_sub",d.cuenta_sub).select("id");
  if(saved.error||!saved.data?.length)throw Error("No se confirmó prueba");result="drive_ok";
- }catch{}
- go(result)
+ }catch(e){diagnostico=etapa+"_"+diagnosticoDrive(e);console.warn("[RENACLI Drive] comprobación fallida:",diagnostico)}
+ go(result,diagnostico)
 }
