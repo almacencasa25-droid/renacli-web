@@ -38,3 +38,14 @@ export async function guardarFoto(f:FormData){
  if(saved.error||!saved.data?.ok){await db.storage.from("fotos-matriculados").remove([ruta]);redirect(dest(id,"foto"))}
  redirect(dest(id,"guardado"))
 }
+
+export async function generarClaveVinculacion(_prev:{clave?:string;error?:string},f:FormData):Promise<{clave?:string;error?:string}>{
+ const u=await exigirOperador(),id=Number(field(f,"id"));
+ if(!u.permiso_alta||!Number.isSafeInteger(id)||id<=0)return {error:"No tenés permiso para generar la vinculación."};
+ if(field(f,"confirmar")!=="si")return {error:"Confirmá la identidad del titular."};
+ const clave=randomBytes(9).toString("hex");
+ const r=await dbEconomia().rpc("renacli_operador_clave_inicial",{p_token:u.token,p_id:id,p_clave:clave});
+ if(!r.error&&r.data==="ok")return {clave};
+ const mensajes:Record<string,string>={permiso:"Sesión o permiso no válido.",no_vigente:"La matrícula no está vigente.",foto:"Primero cargá la fotografía.",disponibilidad:"Primero confirmá la disponibilidad del técnico.",existente:"Ya existe una clave o vinculación. No se modificó. Actualizá el estado."};
+ return {error:mensajes[String(r.data)]||"No se pudo generar la clave. Actualizá el estado antes de intentar nuevamente."}
+}
