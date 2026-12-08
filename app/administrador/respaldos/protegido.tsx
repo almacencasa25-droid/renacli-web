@@ -1,0 +1,7 @@
+"use client"
+import {useState,type ReactNode} from "react"
+import {LockKeyhole,AlertTriangle} from "lucide-react"
+export default function Protegido({titulo,children,abierto=false}:{titulo:string;children:ReactNode;abierto?:boolean}){
+ const [open,setOpen]=useState(abierto),[confirm,setConfirm]=useState(false)
+ return <section className="rounded-xl border border-amber-300 bg-white p-4"><button type="button" aria-expanded={open} onClick={()=>{if(open){setOpen(false);setConfirm(false)}else setConfirm(true)}} className="flex w-full items-center justify-between gap-3 text-left font-bold text-slate-800"><span className="flex items-center gap-2"><LockKeyhole size={19}/>{titulo}</span><span className="text-sm">{open?"Cerrar":"Desbloquear"}</span></button>{confirm&&!open&&<div role="alert" className="mt-4 space-y-3 rounded-lg border border-amber-400 bg-amber-50 p-4 text-amber-950"><p className="flex items-center gap-2 font-bold"><AlertTriangle size={19}/> Ajustes protegidos</p><p>Modificar estas opciones puede interrumpir la conexión o cambiar el destino de los respaldos. No cambies los datos si el sistema funciona correctamente.</p><div className="flex flex-wrap gap-2"><button type="button" className="rounded-lg bg-amber-800 px-4 py-2 font-bold text-white" onClick={()=>{setOpen(true);setConfirm(false)}}>Entiendo, abrir ajustes</button><button type="button" className="rounded-lg border bg-white px-4 py-2" onClick={()=>setConfirm(false)}>Cancelar</button></div></div>}<div hidden={!open} className="mt-4 space-y-4">{children}</div></section>
+}
