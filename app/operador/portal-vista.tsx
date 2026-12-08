@@ -33,7 +33,7 @@ const mensajes:Record<string,string>={reserva:"Este trámite está siendo gestio
 function Confirm({text}:{text:string}){return <label className="block rounded-lg border border-blue-200 bg-blue-50 p-4 font-semibold"><input type="checkbox" name="confirmar" value="si" required/> {text}</label>}
 function Hidden({id,action}:{id:number|string,action:string}){return <><input type="hidden" name="id" value={id}/><input type="hidden" name="accion" value={action}/></>}
 export default function PortalVista({p,u,id,page,m,t,c,o,altaOperador,error,rows,pending,count,prueba,altaEvaluacion}:VistaProps){
-const reserva=useReserva(m?.dni||"",!!(u&&m&&(u.permiso_alta||u.permiso_editar||u.permiso_acreditar||u.permiso_suspender)),!!prueba);
+const reserva=useReserva(m?.dni||"",!!(u&&m&&(!t?.cerrado_en||["editar","suspender","vincular"].includes(p.paso||""))&&(u.permiso_alta||u.permiso_editar||u.permiso_acreditar||u.permiso_suspender)),!!prueba);
 const evaluaciones=useEvaluaciones(!!u?.permiso_alta,prueba?.evaluaciones);const ir=(href:string)=>prueba?prueba.navegar(href,""):window.location.assign(href);
 const puedePendientes=!!(u&&(u.permiso_alta||u.permiso_acreditar));
 const linked=!!(c?.habilitada&&c.dispositivo_id&&c.dispositivo_vinculado_at),flow=!!(u?.permiso_alta&&t&&!t.cerrado_en&&m?.estado==="vigente"&&m.fecha_vencimiento>=hoy()),paid=!!(o&&["aplicado","pagado","pagado_manual","bonificado"].includes(o.estado)),accepted=!!(m?.acepta_reglamento&&m?.acepta_privacidad&&m?.fecha_aceptacion_terminos),expired=!!(o?.solicitud_vence_en&&Date.parse(o.solicitud_vence_en)<=Date.now()),canCredit=!!(u?.permiso_acreditar&&m?.estado==="vigente"&&m.fecha_vencimiento>=hoy()&&o?.estado==="pendiente"&&o.canal_pago==="transferencia");

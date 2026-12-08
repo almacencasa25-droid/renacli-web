@@ -8,9 +8,9 @@ export async function liberarReserva(){await solicitar(null)}
 export function useReserva(dni:string,activo:boolean,prueba:boolean){
  const normal=String(dni||"").replace(/[^0-9]/g,""),aplica=activo&&!prueba&&/^\d{7,9}$/.test(normal)
  const [estado,setEstado]=useState<{dni:string;r:Respuesta}|null>(null),[cargando,setCargando]=useState(false)
- const version=useRef(0),ultimo=useRef(0),ocupado=useRef(false)
- const verificar=useCallback(async()=>{if(!aplica)return true;if(ocupado.current)return false;ocupado.current=true;const v=++version.current;ultimo.current=Date.now();setCargando(true);const r=await solicitar(normal);if(version.current===v){setEstado({dni:normal,r});setCargando(false)}ocupado.current=false;return r.ok},[aplica,normal])
- useEffect(()=>{version.current++;setEstado(null);setCargando(false);if(!aplica)return;let vivo=true;const inicial=setTimeout(()=>{if(vivo)void verificar()},350);const actividad=()=>{if(vivo&&Date.now()-ultimo.current>60000&&!ocupado.current)void verificar()};document.addEventListener("pointerdown",actividad);document.addEventListener("keydown",actividad);return()=>{vivo=false;version.current++;clearTimeout(inicial);document.removeEventListener("pointerdown",actividad);document.removeEventListener("keydown",actividad)}},[aplica,normal,verificar])
+ const version=useRef(0),ultimo=useRef(0),ocupado=useRef(false),pendiente=useRef<(()=>void)|null>(null)
+ const verificar=useCallback(async()=>{if(!aplica)return true;if(ocupado.current){pendiente.current=()=>void verificar();return false}ocupado.current=true;const v=++version.current;ultimo.current=Date.now();setCargando(true);const r=await solicitar(normal);if(version.current===v){setEstado({dni:normal,r});setCargando(false)}ocupado.current=false;const siguiente=pendiente.current;pendiente.current=null;siguiente?.();return r.ok},[aplica,normal])
+ useEffect(()=>{version.current++;setEstado(null);setCargando(false);if(!aplica)return;let vivo=true;const inicial=setTimeout(()=>{if(vivo)void verificar()},350);const actividad=()=>{if(vivo&&Date.now()-ultimo.current>60000&&!ocupado.current)void verificar()};document.addEventListener("pointerdown",actividad);document.addEventListener("keydown",actividad);return()=>{vivo=false;version.current++;pendiente.current=null;clearTimeout(inicial);document.removeEventListener("pointerdown",actividad);document.removeEventListener("keydown",actividad)}},[aplica,normal,verificar])
  const r=estado?.dni===normal?estado.r:null
  return {aplica,ok:!aplica||!!r?.ok,cargando:aplica&&(cargando||!r),r,verificar}
 }
