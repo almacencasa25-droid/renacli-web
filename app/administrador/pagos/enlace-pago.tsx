@@ -6,11 +6,12 @@ type CopyKind = "link" | "message"
 type Comercial={procedencia_tramite?:string|null;arancel_snapshot?:number|string|null;descuento_snapshot?:number|string|null;beneficio_snapshot?:string|null;promocion_snapshot?:string|null;solicitud_vence_en?:string|null}
 const pesos=(n:unknown)=>new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS"}).format(Number(n))
 
-export default function EnlacePago({ enlace, matricula, importe, titular, concepto = "Pago de matriculación", transferencia = false, comercial }: { enlace: string; matricula?: string; importe?: string; titular?: string; concepto?: string; transferencia?: boolean; comercial?: Comercial }) {
+export default function EnlacePago({ enlace, matricula, importe, titular, concepto = "Pago de matriculación", transferencia = false, comercial, prueba }: { enlace: string; matricula?: string; importe?: string; titular?: string; concepto?: string; transferencia?: boolean; comercial?: Comercial; prueba?:{abrir:()=>void} }) {
   const input = useRef<HTMLInputElement>(null)
   const preview = useRef<HTMLTextAreaElement>(null)
   const [status, setStatus] = useState<{ kind: CopyKind; result: "copied" | "manual" } | null>(null)
   const mensaje = [
+    ...(prueba?["[PRUEBA — NO PAGAR]",""]:[]),
     "*RENACLI | " + concepto + "*",
     "",
     "Registro Nacional de Climatización y Refrigeración",
@@ -30,7 +31,7 @@ export default function EnlacePago({ enlace, matricula, importe, titular, concep
     "",
     ...(transferencia ? ["La acreditación se confirmará una vez verificado el ingreso en nuestra cuenta.", ""] : []),
     "Gracias por formar parte de RENACLI.",
-    "www.renacli.com.ar",
+    prueba?"RENACLI · demostración":"www.renacli.com.ar",
   ].join("\n")
 
   async function copiar(kind: CopyKind) {
@@ -72,7 +73,7 @@ export default function EnlacePago({ enlace, matricula, importe, titular, concep
         <button type="button" onClick={() => copiar("link")} className={style("link")}>
           {copied("link") ? "Enlace copiado" : "Copiar enlace"}
         </button>
-        <a href={enlace} target="_blank" rel="noreferrer" className="font-semibold text-blue-800 underline">Abrir enlace</a>
+        <a href={prueba?"#":enlace} onClick={prueba?e=>{e.preventDefault();prueba.abrir()}:undefined} target={prueba?undefined:"_blank"} rel="noreferrer" className="font-semibold text-blue-800 underline">Abrir enlace</a>
       </div>
       <p role="status" aria-live="polite" className="text-sm text-slate-600">{status?.result === "copied" ? "Listo para pegar en WhatsApp o correo." : status?.result === "manual" ? "Texto seleccionado. Presioná Ctrl+C o elegí Copiar." : ""}</p>
     </div>

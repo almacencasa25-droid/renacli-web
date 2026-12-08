@@ -1,7 +1,7 @@
 // Base de datos del navegador, aislada por UUID del operador. No se conecta a Supabase.
 export type Datos=Record<string,string>
 export type Paso="datos"|"revisar"|"foto"|"disponibilidad"|"clave"|"entrega"|"vincular"|"solicitud"|"enviar"|"pago"|"aceptacion"|"bienvenida"|"final"
-export type RegistroPrueba={id:string;matricula:string;datos:Datos;paso:Paso;numerada:boolean;suspendida:boolean;foto:Blob|null;fotoDemo?:string;importe:string}
+export type RegistroPrueba={id:string;matricula:string;datos:Datos;paso:Paso;numerada:boolean;suspendida:boolean;foto:Blob|null;fotoDemo?:string;importe:string;vence?:string;enfriar?:boolean;operacion?:string;fechaPago?:string}
 const seed=(id:string,nombre:string,matricula:string,domicilio:string,provincia:string,fotoDemo:string,paso:Paso,dni:string):RegistroPrueba=>({id,matricula,datos:{nombre,dni,telefono:"0000000000",email:id+"@example.invalid",domicilio,localidad:"Villa Demostración",provincia},paso,numerada:true,suspendida:false,foto:null,fotoDemo,importe:"52500"})
 export const ejemplos=()=>[
  seed("demo-masculino","Martín Vega","RNC-TEST-0001","Calle Ejemplo Norte XXX","Buenos Aires (ficticio)","https://test.renacli.com.ar/masculino.webp","final","00000001"),
