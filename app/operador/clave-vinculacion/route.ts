@@ -8,7 +8,7 @@ export async function POST(req:NextRequest){
  const origin=req.headers.get("origin");
  if(origin!=="https://www.renacli.com.ar"&&origin!=="https://renacli.com.ar")return result({error:"Origen no autorizado."},403)
  if(!req.headers.get("content-type")?.startsWith("application/json"))return result({error:"Solicitud inválida."},415)
- const u=await operador();if(!u?.permiso_alta)return result({error:"Sesión vencida o sin permiso de alta. Volvé a ingresar."},403)
+ const u=await operador();if(!u?.permiso_alta||u.modo_prueba!==false)return result({error:"Sesión vencida o sin permiso de alta. Volvé a ingresar."},403)
  let x;try{x=await req.json()}catch{return result({error:"Solicitud inválida."},400)}
  if(!Number.isSafeInteger(x?.id)||x.id<=0||x.confirmar!==true||typeof x.reemitir!=="boolean")return result({error:"Confirmá los datos del titular."},400)
  const clave=randomBytes(9).toString("hex")
