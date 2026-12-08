@@ -25,3 +25,20 @@ export function ejemplosEvaluacion():EvaluacionOperador[]{return [{consulta_id:"
 export function guardarEvaluacionLocal(db:IDBDatabase,r:EvaluacionOperador){const tx=db.transaction("evaluaciones_prueba","readwrite"),done=terminado(tx);tx.objectStore("evaluaciones_prueba").put(r);return done}
 export function matricularEvaluacionLocal(db:IDBDatabase,r:RegistroPrueba,e:EvaluacionOperador){const tx=db.transaction(["matriculados_prueba","evaluaciones_prueba"],"readwrite"),done=terminado(tx);tx.objectStore("matriculados_prueba").put(r);tx.objectStore("evaluaciones_prueba").put({...e,matriculado_id:r.id});return done}
 export function restaurarEvaluaciones(db:IDBDatabase){const tx=db.transaction("evaluaciones_prueba","readwrite"),done=terminado(tx),store=tx.objectStore("evaluaciones_prueba");const rows=ejemplosEvaluacion();store.clear();rows.forEach(r=>store.put(r));return done.then(()=>rows)}
+
+const perfiles=[["Nicolás Herrera","Merlo","Buenos Aires"],["Carolina Méndez","Morón","Buenos Aires"],["Gabriel Torres","Córdoba","Córdoba"],["Valeria Molina","La Plata","Buenos Aires"]]
+export const demoraSimulada=()=>20000+Math.floor(Math.random()*40001)
+export function buscarCrearAspirante(db:IDBDatabase,dni:string,intentos:number):Promise<EvaluacionOperador[]>{
+ if(!/^[0-9]{7,8}$/.test(dni))return Promise.reject(Error("Ingresá un DNI de 7 u 8 dígitos."))
+ const tx=db.transaction(["evaluaciones_prueba","matriculados_prueba"],"readwrite"),done=terminado(tx),store=tx.objectStore("evaluaciones_prueba")
+ let registros:EvaluacionOperador[]=[]
+ const req=store.getAll()
+ req.onsuccess=()=>{registros=req.result;if(registros.some(r=>r.dni===dni))return;const m=tx.objectStore("matriculados_prueba").getAll();m.onsuccess=()=>{const existente=(m.result as RegistroPrueba[]).find(r=>r.numerada&&r.datos.dni===dni),n=registros.filter(r=>String(r.consulta_id).startsWith("auto-")).length,perfil=perfiles[n%perfiles.length],id="auto-"+dni;
+ const r:EvaluacionOperador={consulta_id:id,tramite:"REN-PRUEBA-"+String(n+3).padStart(4,"0"),dni,nombre:existente?.datos.nombre||perfil[0],email:existente?.datos.email||"aspirante"+(n+3)+"@example.invalid",telefono:existente?.datos.telefono||"0000000000",domicilio:existente?.datos.domicilio||"Calle de demostración "+(100+n),localidad:existente?.datos.localidad||perfil[1],provincia:existente?.datos.provincia||perfil[2],evaluacion_id:null,codigo:null,habilitada:false,aprobado:null,estado_examen:null,porcentaje:null,maximos:intentos,usados:0,aprobado_final:false,matriculado_id:existente?.id||null};store.add(r);registros.push(r)}}
+ return done.then(()=>registros)
+}
+export function avanzarSimulaciones(db:IDBDatabase,ahora=Date.now()):Promise<EvaluacionOperador[]>{
+ const tx=db.transaction("evaluaciones_prueba","readwrite"),done=terminado(tx),store=tx.objectStore("evaluaciones_prueba");let registros:EvaluacionOperador[]=[]
+ const req=store.getAll();req.onsuccess=()=>{registros=(req.result as EvaluacionOperador[]).map(r=>{if(!r.habilitada||r.aprobado_final||r.matriculado_id||r.usados>=r.maximos)return r;if(!r.simulacion_hasta){const x={...r,simulacion_hasta:ahora+demoraSimulada()};store.put(x);return x}if(r.simulacion_hasta>ahora)return r;const ok=Math.random()<0.7,usados=r.usados+1;const x={...r,estado_examen:"finalizada",aprobado:ok,aprobado_final:ok,porcentaje:ok?90:60,usados,simulacion_hasta:ok||usados>=r.maximos?null:ahora+demoraSimulada()};store.put(x);return x})}
+ return done.then(()=>registros)
+}
