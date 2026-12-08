@@ -10,6 +10,6 @@ export async function POST(req:NextRequest){
  let x;try{x=await req.json()}catch{return reply({error:"Solicitud inválida."},400)}
  if(!Number.isSafeInteger(x?.consulta_id)||x.consulta_id<=0||x.confirmar!==true)return reply({error:"Confirmá la identidad del aspirante."},400)
  const r=await dbEconomia().rpc("renacli_operador_habilitar_evaluacion",{p_token:u.token,p_consulta:x.consulta_id});
- if(r.error){const msg=r.error.message||"";return reply({error:/Banco|Distribución|Configuración/.test(msg)?"No se pudo generar el examen. Revisar banco de preguntas y configuración con Administración.":/suspendida|DNI/.test(msg)?msg:"No se pudo habilitar la evaluación. Verificá el trámite."},409)}
+ if(r.error){const msg=r.error.message||"";return reply({error:/Banco|Distribución|Configuración/.test(msg)?"No se pudo generar el examen. Revisar banco de preguntas y configuración con Administración.":/suspendida|DNI|Trámite en gestión/.test(msg)?msg:"No se pudo habilitar la evaluación. Verificá el trámite."},409)}
  return reply({ok:true})
 }

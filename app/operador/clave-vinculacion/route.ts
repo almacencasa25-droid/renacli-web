@@ -16,5 +16,5 @@ export async function POST(req:NextRequest){
  if(!r.error&&r.data==="ok")return result({clave})
  const mensajes:Record<string,string>={permiso:"Sesión o permiso no válido.",no_vigente:"La matrícula no está vigente.",foto:"Primero cargá la fotografía.",disponibilidad:"Primero confirmá la disponibilidad del técnico.",existente:"Ya existe una clave. Actualizá el estado; si no está vinculada podrás generar otra.",vinculada:"El celular ya está vinculado o el acceso está deshabilitado. No se modificó la credencial."}
  if(r.error)console.warn("[operador clave] RPC",r.error.code)
- return result({error:mensajes[String(r.data)]||"No se pudo generar la clave. Actualizá el trámite antes de volver a intentar."},409)
+ return result({error:(r.error?.message?.includes("Trámite en gestión")?"El trámite está siendo gestionado por otro operador.":mensajes[String(r.data)])||"No se pudo generar la clave. Actualizá el trámite antes de volver a intentar."},409)
 }
