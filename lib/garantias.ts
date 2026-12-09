@@ -55,7 +55,9 @@ export async function tecnicoSesion(req:NextRequest){
  const s=sesion(req);if(!s)return null
  const {data,error}=await db().from("matriculados").select(TEC).eq("id",s.id).eq("numero_matricula",s.matricula).maybeSingle()
  if(error)throw error
- return vigencia(data)?data:null
+ if(!vigencia(data))return null;
+ const pago=await db().rpc("renacli_estado_pago_acceso",{p_id:data!.id});if(pago.error||typeof pago.data?.bloqueado!=="boolean")throw Error("No se pudo comprobar el pago");
+ return pago.data.bloqueado?null:data
 }
 export function estadoPublico(r:any){return r.estado==="anulada"?"Certificado anulado":r.estado==="pendiente"?"Pendiente de registro":r.vence>=hoy()?"Garantía vigente":"Garantía vencida"}
 export function esToken(t:unknown):t is string{return typeof t==="string"&&/^[a-f0-9]{64}$/.test(t)}

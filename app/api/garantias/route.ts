@@ -6,6 +6,7 @@ export const runtime="nodejs"
 export const dynamic="force-dynamic"
 function json(data:unknown,status=200){return NextResponse.json(data,{status,headers:{"Cache-Control":"private, no-store","Referrer-Policy":"no-referrer"}})}
 function error(m:string,status=400){return json({error:m},status)}
+async function estadoPago(id:number){const r=await db().rpc("renacli_estado_pago_acceso",{p_id:id});if(r.error||typeof r.data?.pendiente!=="boolean"||typeof r.data?.bloqueado!=="boolean")throw Error("No se pudo comprobar el estado del pago");return r.data as {pendiente:boolean;bloqueado:boolean}}
 function firma(v:unknown){return typeof v==="string"&&v.length>150&&v.length<=250000&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v)}
 function foto(v:unknown){return typeof v==="string"&&v.length>2000&&v.length<=3000000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v)}
 function normalizarDni(v:unknown){return texto(v,24).replace(/[.\s-]/g,"")}
@@ -59,6 +60,7 @@ export async function GET(req:NextRequest){
   if(!admin(req)){
    const t=await tecnicoSesion(req)
    if(!t||r.matriculado_id!==t.id||r.matricula!==t.numero_matricula||r.estado==="anulada")return error("Acceso no autorizado",403)
+   if((await estadoPago(t.id)).pendiente)return error("Pago pendiente de acreditación. Descarga inhabilitada.",403)
   }
   return pdfResponse(Buffer.from(r.pdf_base64,"base64"),r.codigo+".pdf")
  }
@@ -83,6 +85,7 @@ export async function POST(req:NextRequest){
   if(e)throw e
   if(!t||!iguales(normalizarDni(t.dni),dni))return error("La matrícula o el DNI no coinciden",401)
   if(!vigencia(t))return error("Tu matrícula no se encuentra vigente. Comunicate con RENACLI.",403)
+  if((await estadoPago(t.id)).bloqueado)return error("Acceso bloqueado por pago pendiente de más de 24 horas. Regularizá el pago desde tu credencial RENACLI.",403)
   return setCookie(json({tecnico:ficha(t),certificados:body.soloSesion===true?[]:await historia(t)}),tokenSesion(t.id,t.numero_matricula),7200)
  }
  if(accion==="eliminar_error_emision"){
@@ -119,6 +122,7 @@ export async function POST(req:NextRequest){
  const t=await tecnicoSesion(req)
  if(!t)return error("La matrícula no está vigente o la sesión terminó. Volvé a ingresar.",403)
  if(["manual","digital","registrar_manual"].includes(accion)){
+  if((await estadoPago(t.id)).pendiente)return error("Pago pendiente de acreditación. No podés emitir ni registrar nuevos certificados.",403)
   const {data:aceptacion,error:ea}=await db().from("renacli_aceptaciones_documentales").select("aceptado_en").eq("matriculado_id",t.id).eq("numero_matricula",t.numero_matricula).eq("version","2026-12-05.1").maybeSingle()
   if(ea)return error("No se pudo verificar la declaración documental",503)
   if(!aceptacion)return error("Aceptá la declaración de uso responsable antes de emitir o registrar documentos.",403)

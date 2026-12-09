@@ -375,7 +375,7 @@ export default async function VerificarDocumentoPage({
           >
             {documentoActivo
               ? "DOCUMENTO EMITIDO POR RENACLI · ACTIVO"
-              : "DOCUMENTO EMITIDO POR RENACLI · ANULADO"}
+              : pagoPendiente?"DOCUMENTO NO VÁLIDO · PAGO PENDIENTE":!pagoVerificado?"VIGENCIA NO VERIFICADA":"DOCUMENTO EMITIDO POR RENACLI · ANULADO"}
           </div>
 
           <h2
