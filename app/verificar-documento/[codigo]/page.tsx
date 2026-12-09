@@ -135,8 +135,10 @@ export default async function VerificarDocumentoPage({
     if(c){
       const {data:m,error:em}=await supabase.from("matriculados").select("numero_matricula,apellido_nombre,estado,fecha_vencimiento,fecha_emision,fecha_ultima_acreditacion,categoria_tecnica,autoriza_publicacion").eq("id",c.matriculado_id).maybeSingle()
       const hoy=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Argentina/Buenos_Aires",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())
-      const vigente=!em&&m?.estado==="vigente"&&m.numero_matricula===c.numero_matricula&&m.fecha_vencimiento===c.fecha_vencimiento&&m.fecha_vencimiento>=hoy&&(m.fecha_ultima_acreditacion||m.fecha_emision)===c.fecha_emision&&(m.categoria_tecnica||"base")===c.categoria_tecnica
-      return <main className="min-h-screen bg-slate-100 p-4"><article className="mx-auto max-w-xl space-y-4 rounded-xl border bg-white p-6 text-slate-900"><header className="rounded-lg bg-[#173b65] p-4 text-white"><strong className="text-xl">RENACLI</strong><p>Registro Nacional de Climatización y Refrigeración</p></header><h1 className="text-xl font-bold">Certificado de acreditación</h1><p className="font-bold text-green-800">Documento registrado por RENACLI</p><p className={vigente?"text-green-800 font-bold":"text-red-800 font-bold"}>{em?"No se pudo comprobar la vigencia actual":vigente?"Matrícula vigente · datos actuales coincidentes":"Certificado no vigente o datos modificados"}</p><dl className="space-y-2 text-sm"><dt className="font-bold">Código</dt><dd>{c.codigo_documento}</dd><dt className="font-bold">Matrícula</dt><dd>{c.numero_matricula}</dd>{m?.autoriza_publicacion===true&&m.numero_matricula===c.numero_matricula&&<><dt className="font-bold">Titular actual</dt><dd>{m.apellido_nombre}</dd></>}<dt className="font-bold">Categoría al emitir</dt><dd>{formatearCategoria(c.categoria_tecnica)}</dd><dt className="font-bold">Emisión de matrícula</dt><dd>{formatearFecha(c.fecha_emision)}</dd><dt className="font-bold">Vencimiento</dt><dd>{formatearFecha(c.fecha_vencimiento)}</dd><dt className="font-bold">Generación del certificado</dt><dd>{formatearFechaHora(c.aprobado_en)}</dd></dl><p className="rounded bg-amber-50 p-3 text-sm">Un QR auténtico puede copiarse a un documento alterado. Compará los datos del documento con este registro. No aceptes discrepancias.</p><CompararPdfRenacli comprobarAction={comprobarIntegridad.bind(null,codigoNormalizado)}/><Link href="/#contacto" className="font-bold text-blue-800 underline">Informar una discrepancia</Link><p><Link href="/" className="text-blue-800 underline">Verificar matrícula</Link></p></article></main>
+      const pago=await supabase.rpc("renacli_estado_pago_acceso",{p_id:c.matriculado_id})
+      const pagoPendiente=pago.data?.pendiente===true,pagoVerificado=!pago.error&&typeof pago.data?.pendiente==="boolean"
+      const vigente=pagoVerificado&&!pagoPendiente&&!em&&m?.estado==="vigente"&&m.numero_matricula===c.numero_matricula&&m.fecha_vencimiento===c.fecha_vencimiento&&m.fecha_vencimiento>=hoy&&(m.fecha_ultima_acreditacion||m.fecha_emision)===c.fecha_emision&&(m.categoria_tecnica||"base")===c.categoria_tecnica
+      return <main className="min-h-screen bg-slate-100 p-4"><article className="mx-auto max-w-xl space-y-4 rounded-xl border bg-white p-6 text-slate-900"><header className="rounded-lg bg-[#173b65] p-4 text-white"><strong className="text-xl">RENACLI</strong><p>Registro Nacional de Climatización y Refrigeración</p></header><h1 className="text-xl font-bold">Certificado de acreditación</h1><p className="font-bold text-green-800">Documento registrado por RENACLI</p><p className={vigente?"text-green-800 font-bold":"text-red-800 font-bold"}>{!pagoVerificado||em?"No se pudo comprobar la vigencia actual":pagoPendiente?"NO VÁLIDO · pendiente de acreditación del pago":vigente?"Matrícula vigente · datos actuales coincidentes":"Certificado no vigente o datos modificados"}</p><dl className="space-y-2 text-sm"><dt className="font-bold">Código</dt><dd>{c.codigo_documento}</dd><dt className="font-bold">Matrícula</dt><dd>{c.numero_matricula}</dd>{m?.autoriza_publicacion===true&&m.numero_matricula===c.numero_matricula&&<><dt className="font-bold">Titular actual</dt><dd>{m.apellido_nombre}</dd></>}<dt className="font-bold">Categoría al emitir</dt><dd>{formatearCategoria(c.categoria_tecnica)}</dd><dt className="font-bold">Emisión de matrícula</dt><dd>{formatearFecha(c.fecha_emision)}</dd><dt className="font-bold">Vencimiento</dt><dd>{formatearFecha(c.fecha_vencimiento)}</dd><dt className="font-bold">Generación del certificado</dt><dd>{formatearFechaHora(c.aprobado_en)}</dd></dl><p className="rounded bg-amber-50 p-3 text-sm">Un QR auténtico puede copiarse a un documento alterado. Compará los datos del documento con este registro. No aceptes discrepancias.</p><CompararPdfRenacli comprobarAction={comprobarIntegridad.bind(null,codigoNormalizado)}/><Link href="/#contacto" className="font-bold text-blue-800 underline">Informar una discrepancia</Link><p><Link href="/" className="text-blue-800 underline">Verificar matrícula</Link></p></article></main>
     }
   }
 
@@ -283,9 +285,10 @@ export default async function VerificarDocumentoPage({
     )
   }
 
-  const documentoActivo =
-    documento.activo === true
-  const {data:registro,error:errorRegistro}=await supabase.from("documentos_pdf_renacli").select("verificado_en").eq("codigo_documento",codigoNormalizado).maybeSingle()
+  const {data:registro,error:errorRegistro}=await supabase.from("documentos_pdf_renacli").select("verificado_en,matriculado_id").eq("codigo_documento",codigoNormalizado).maybeSingle()
+  const pagoPdf=registro?await supabase.rpc("renacli_estado_pago_acceso",{p_id:registro.matriculado_id}):null
+  const pagoPendiente=pagoPdf?.data?.pendiente===true,pagoVerificado=!!pagoPdf&&!pagoPdf.error&&typeof pagoPdf.data?.pendiente==="boolean"
+  const documentoActivo=documento.activo===true&&pagoVerificado&&!pagoPendiente
   const yaVerificado=!!registro?.verificado_en
 
   const categoria =
@@ -479,7 +482,7 @@ export default async function VerificarDocumentoPage({
                 lineHeight: 1.5,
               }}
             >
-              Este documento figura como anulado en RENACLI.
+              {pagoPendiente?"NO VÁLIDO · pendiente de acreditación del pago.":!pagoVerificado?"No se pudo verificar el estado de pago. No aceptar como válido.":"Este documento figura como anulado en RENACLI."}
             </div>
           ) : null}
 

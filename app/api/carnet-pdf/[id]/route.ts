@@ -295,6 +295,9 @@ export async function GET(
       )
     }
 
+    const pago=await supabase.rpc("renacli_estado_pago_acceso",{p_id:matriculadoId})
+    if(pago.error||typeof pago.data?.pendiente!=="boolean")return NextResponse.json({error:"No se pudo verificar el estado del pago."},{status:503})
+    if(pago.data.pendiente)return NextResponse.json({error:"Pago pendiente de acreditación. La descarga de la credencial PDF se habilitará al regularizar el pago."},{status:403})
     async function entregarGuardado(ruta:string,codigo:string){
       const {data,error}=await supabase.storage.from("credenciales-pdf").download(ruta)
       if(error||!data)return NextResponse.json({error:"No se pudo recuperar el PDF registrado."},{status:503})
