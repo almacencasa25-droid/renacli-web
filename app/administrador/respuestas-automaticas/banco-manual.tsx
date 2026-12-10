@@ -15,13 +15,13 @@ export default function BancoManual({items,guardarAction,eliminarAction,error}:{
  async function copiar(i:Item){
    try{await navigator.clipboard.writeText(prepararRespuesta(i));setCopiado(i.codigo)}catch{setCopiado("error")}
  }
- return <section className="mt-5 space-y-4 rounded-xl border border-slate-200 bg-white p-4 text-slate-900">
+ return <section className="mt-5 space-y-4 rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50 to-teal-50 p-4 text-slate-900 shadow-sm">
  <h2 className="text-xl font-bold">Banco de respuestas manuales · WhatsApp</h2>
  <p className="text-sm text-slate-600">Buscá una consulta, copiá la respuesta y pegala en WhatsApp. No se envía nada automáticamente. Los aranceles y promociones se consultan desde Valores al cargar esta página.</p>
  {error&&<p role="alert" className="rounded bg-red-50 p-3 text-red-800">{error}</p>}
  <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
  <SelectorRespuestas items={items} buscar={buscar} categoria={categoria} actual={actual} onBuscar={v=>{setBuscar(v);setSeleccion("");setEdicion("");setCopiado("")}} onCategoria={v=>{setCategoria(v);setSeleccion("");setEdicion("");setCopiado("")}} onElegir={v=>{setSeleccion(v.codigo);setEdicion("");setCopiado("")}}/>
- {actual?<div className="min-w-0 space-y-3 rounded-lg border p-4">
+ {actual?<div className="min-w-0 space-y-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
  <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Vista previa del mensaje</p>
  <h3 className="text-lg font-bold">{actual.titulo}</h3>
  <div className="flex flex-wrap gap-2"><button type="button" onClick={()=>copiar(actual)} className="rounded-lg bg-emerald-700 px-4 py-2 font-bold text-white hover:bg-emerald-800">{copiado===actual.codigo?"Copiado":"Copiar para WhatsApp"}</button><button type="button" onClick={()=>setEdicion(edicion===actual.codigo?"":actual.codigo)} className={btn}>Editar</button></div>
