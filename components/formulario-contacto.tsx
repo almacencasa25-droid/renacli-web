@@ -64,6 +64,15 @@ export function FormularioContacto() {
     const datos =
       new FormData(formulario)
 
+    const telefono = String(datos.get("telefono") || "").trim()
+    const digitos = telefono.replace(/\D/g, "")
+    if (!/^[+0-9().\s-]+$/.test(telefono) || digitos.length < 10 || digitos.length > 15 || /^(\d)\1+$/.test(digitos)) {
+      setEstado("error")
+      setMensajeEstado("Ingresá un número de celular con código de área (10 a 15 dígitos).")
+      formulario.querySelector<HTMLInputElement>('input[name="telefono"]')?.focus()
+      return
+    }
+
     setEstado("enviando")
     setMensajeEstado("")
     setNumeroTramite("")
@@ -102,7 +111,7 @@ export function FormularioContacto() {
         "*N.º de trámite:* " + resultado.numeroTramite,
         "*Nombre y apellido:* " + valor("nombre"),
         "*Correo:* " + valor("email").toLowerCase(),
-        "*Teléfono:* " + (valor("telefono") || "No informado"),
+        "*Celular / WhatsApp:* " + valor("telefono"),
         "*Motivo:* " + (motivos[valor("motivo")] || valor("motivo")),
         ...(valor("motivo") === "evaluacion" ? ["DNI de evaluación registrado en el trámite."] : []),
         "",
@@ -211,17 +220,20 @@ export function FormularioContacto() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label className="block">
               <span className="mb-1.5 block text-sm font-semibold text-foreground">
-                Teléfono
+                Celular / WhatsApp (obligatorio)
               </span>
 
               <input
                 type="tel"
                 name="telefono"
+                required
+                minLength={10}
                 maxLength={40}
                 autoComplete="tel"
                 className="w-full rounded-lg border border-input bg-background px-3 py-3 text-sm text-foreground outline-none transition focus:border-primary"
-                placeholder="Opcional"
+                placeholder="Ej.: 11 2345-6789"
               />
+              <span className="mt-1 block text-xs text-muted-foreground">Ingresá tu celular con código de área para que RENACLI pueda contactarte por WhatsApp.</span>
             </label>
 
             <label className="block">
