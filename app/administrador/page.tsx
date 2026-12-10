@@ -2092,6 +2092,23 @@ export default async function AdministradorPage({
   const todosMatriculados =
     await obtenerTodosMatriculados()
 
+  const unicos = (valores: Array<string | null | undefined>) => Array.from(new Map(valores.map(v => String(v || "").trim()).filter(Boolean).map(v => [v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("es-AR"), v])).values()).sort((a,b)=>a.localeCompare(b,"es-AR"))
+  const sugerenciasProvincia = unicos(["Buenos Aires","Catamarca","Chaco","Chubut","Ciudad Autónoma de Buenos Aires","Córdoba","Corrientes","Entre Ríos","Formosa","Jujuy","La Pampa","La Rioja","Mendoza","Misiones","Neuquén","Río Negro","Salta","San Juan","San Luis","Santa Cruz","Santa Fe","Santiago del Estero","Tierra del Fuego","Tucumán",...todosMatriculados.map(m=>m.provincia)])
+  const sugerenciasLocalidad = unicos(todosMatriculados.map(m=>m.localidad))
+  const sugerenciasEspecialidad = unicos([
+    "Climatización y refrigeración",
+    "Instalación de aires acondicionados tipo split",
+    "Instalación, mantenimiento y reparación de aires acondicionados tipo split",
+    "Instalación, mantenimiento y reparación de aires acondicionados piso-techo",
+    "Diagnóstico y reparación de equipos de climatización Inverter",
+    "Reparación y mantenimiento de heladeras y freezers",
+    "Refrigeración comercial: exhibidoras, vitrinas y conservadoras",
+    "Instalación, mantenimiento y reparación de cámaras frigoríficas",
+    "Instalación, mantenimiento y reparación de sistemas centrales de climatización",
+    "Climatización y refrigeración doméstica y comercial",
+    ...todosMatriculados.map(m=>m.especialidad)
+  ])
+
   const vigentes = todosMatriculados.filter(
     m => estadoEfectivo(m) === "vigente"
   )
@@ -2825,6 +2842,7 @@ export default async function AdministradorPage({
 
                 <Campo
                   nombre="localidad"
+                  sugerencias={sugerenciasLocalidad}
                   etiqueta="Localidad"
                   valor={
                     matriculadoEditar.localidad
@@ -2834,6 +2852,7 @@ export default async function AdministradorPage({
 
                 <Campo
                   nombre="provincia"
+                  sugerencias={sugerenciasProvincia}
                   etiqueta="Provincia"
                   valor={
                     matriculadoEditar.provincia
@@ -2843,6 +2862,7 @@ export default async function AdministradorPage({
 
                 <Campo
                   nombre="especialidad"
+                  sugerencias={sugerenciasEspecialidad}
                   etiqueta="Especialidad"
                   valor={
                     matriculadoEditar.especialidad
@@ -3176,6 +3196,7 @@ export default async function AdministradorPage({
 
                 <Campo
                   nombre="especialidad"
+                  sugerencias={sugerenciasEspecialidad}
                   etiqueta="Especialidad"
                   requerido
                 />
@@ -3194,12 +3215,14 @@ export default async function AdministradorPage({
 
                 <Campo
                   nombre="localidad"
+                  sugerencias={sugerenciasLocalidad}
                   etiqueta="Localidad"
                   requerido
                 />
 
                 <Campo
                   nombre="provincia"
+                  sugerencias={sugerenciasProvincia}
                   etiqueta="Provincia"
                   requerido
                 />
@@ -4836,12 +4859,14 @@ function Campo({
   tipo = "text",
   requerido = false,
   valor = null,
+  sugerencias,
 }: {
   nombre: string
   etiqueta: string
   tipo?: string
   requerido?: boolean
   valor?: string | null
+  sugerencias?: string[]
 }) {
   return (
     <label
@@ -4854,6 +4879,7 @@ function Campo({
 
       <input
         name={nombre}
+        list={sugerencias?.length ? "sugerencias-"+nombre : undefined}
         type={tipo}
         required={requerido}
         defaultValue={
@@ -4872,6 +4898,8 @@ function Campo({
             "1px solid #cbd5e1",
         }}
       />
+      {sugerencias?.length ? <datalist id={"sugerencias-"+nombre}>{sugerencias.map(v=><option key={v} value={v}/>)}</datalist> : null}
+      {sugerencias?.length ? <small style={{display:"block",marginTop:"5px",fontWeight:"normal",color:"#64748b"}}>Escribí para buscar una opción o ingresá un texto nuevo.</small> : null}
     </label>
   )
 }
