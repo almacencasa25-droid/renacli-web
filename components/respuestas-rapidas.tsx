@@ -64,16 +64,53 @@ const ejemplos:RespuestaRapida[]=[
  {codigo:"seguimiento",categoria:"Atención",titulo:"Seguimiento",renderizado:"¿Pudiste reunir la documentación para continuar?"},
  {codigo:"evaluacion",categoria:"Evaluaciones",titulo:"Evaluación",renderizado:"Podés solicitar una evaluación de conocimientos si no tenés certificado."}
 ]
+export function SelectorRespuestas<T extends RespuestaRapida>({items,buscar,categoria,actual,onBuscar,onCategoria,onElegir}:{items:T[];buscar:string;categoria:string;actual?:T;onBuscar:(v:string)=>void;onCategoria:(v:string)=>void;onElegir:(v:T)=>void}){
+ const [abierto,setAbierto]=useState(false)
+ const categorias=Array.from(new Set(items.map(x=>x.categoria))).sort()
+ const filtradas=buscarRespuestas(items,buscar,categoria)
+ const lista=useRef<HTMLDivElement>(null)
+ const campo=useRef<HTMLInputElement>(null)
+ function elegir(x:T){onElegir(x);setAbierto(false)}
+ return <div className="min-w-0 space-y-3">
+ <label className="block text-sm font-bold">Etapa<select aria-label="Etapa" value={categoria} onChange={e=>{onCategoria(e.target.value);setAbierto(true);lista.current?.scrollTo({top:0});campo.current?.focus()}} className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-100 p-3 font-normal"><option value="">Todas las etapas</option>{categorias.map(x=><option key={x}>{x}</option>)}</select></label>
+ <div><label  className="block text-sm font-bold">Buscar respuesta</label>
+ <div className="mt-1 flex rounded-lg border border-slate-300 bg-slate-100 focus-within:border-blue-500">
+ <input ref={campo} aria-label="Buscar respuesta" placeholder="Ej.: app, pago, certificado..." autoComplete="off" value={buscar} onFocus={()=>setAbierto(true)} onChange={e=>{onBuscar(e.target.value);setAbierto(true);lista.current?.scrollTo({top:0})}} onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();setAbierto(false)}else if(e.key==="Enter"&&abierto&&filtradas[0]){e.preventDefault();elegir(filtradas[0])}}} className="min-w-0 flex-1 rounded-lg bg-transparent p-3 font-normal outline-none"/>
+ {buscar&&<button type="button" aria-label="Limpiar búsqueda" onClick={()=>{onBuscar("");setAbierto(true);campo.current?.focus();lista.current?.scrollTo({top:0})}} className="px-3 text-lg text-slate-600">×</button>}
+ </div></div>
+ <button type="button" aria-expanded={abierto} onClick={()=>setAbierto(v=>!v)} className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-left text-sm font-semibold text-slate-800"><span>{filtradas.length} respuestas{buscar.trim()?" encontradas":" disponibles"}</span><span aria-hidden="true">{abierto?"▴":"▾"}</span></button>
+ {abierto&&<div ref={lista} className="max-h-64 space-y-1 overflow-y-auto overscroll-contain rounded-lg border border-slate-200 bg-slate-50 p-1.5" aria-label="Resultados de búsqueda">{filtradas.map((x,i)=><button type="button" key={x.codigo} onClick={()=>elegir(x)} className={"block w-full rounded-lg border px-3 py-2 text-left "+(actual?.codigo===x.codigo?"border-blue-400 bg-blue-100":"border-transparent bg-white hover:border-blue-300 hover:bg-blue-50")}><strong className="block text-sm">{x.titulo}</strong><small className="text-slate-600">{x.categoria}{buscar.trim()&&i===0?" · Mejor coincidencia":""}</small></button>)}{!filtradas.length&&<p className="p-3 text-sm text-slate-600">No hay coincidencias. Probá otra palabra o etapa.</p>}</div>}
+ <p className="text-xs text-slate-600">Escribí unas letras y seleccioná una respuesta. La mejor coincidencia se muestra automáticamente en la vista previa.</p>
+ </div>
+}
 export default function RespuestasRapidas({items,error="",prueba=false}:{items:RespuestaRapida[];error?:string;prueba?:boolean}){
- const [buscar,setBuscar]=useState(""),[categoria,setCategoria]=useState(""),[seleccion,setSeleccion]=useState<string[]>([]),[estado,setEstado]=useState("")
- const ref=useRef<HTMLTextAreaElement>(null)
+ const [buscar,setBuscar]=useState(""),[categoria,setCategoria]=useState(""),[actualCodigo,setActualCodigo]=useState(""),[seleccion,setSeleccion]=useState<string[]>([]),[estado,setEstado]=useState("")
+ const ref=useRef<HTMLTextAreaElement>(null),refCombinado=useRef<HTMLTextAreaElement>(null)
  const fuente=prueba?ejemplos:items
- const categorias=Array.from(new Set(fuente.map(x=>x.categoria))).sort()
  const filtradas=buscarRespuestas(fuente,buscar,categoria)
+ const actual=filtradas.find(x=>x.codigo===actualCodigo)||filtradas[0]
  const elegidas=seleccion.map(c=>fuente.find(x=>x.codigo===c)).filter((x):x is RespuestaRapida=>!!x)
  const ordenadas=[...elegidas.filter(x=>x.codigo==="inicio"),...elegidas.filter(x=>x.codigo!=="inicio")]
- const mensaje=(prueba&&ordenadas.length?"[MODO PRUEBA — NO ENVIAR]\n\n":"")+ordenadas.map(prepararRespuesta).join("\n\n")
+ const prefijo=prueba?"[MODO PRUEBA — NO ENVIAR]\n\n":""
+ const mensajeActual=actual?prefijo+prepararRespuesta(actual):""
+ const mensaje=ordenadas.length?prefijo+ordenadas.map(prepararRespuesta).join("\n\n"):""
  function alternar(c:string){setEstado("");setSeleccion(v=>v.includes(c)?v.filter(x=>x!==c):[...v,c])}
- async function copiar(texto:string){try{await navigator.clipboard.writeText((prueba&&!texto.startsWith("[MODO PRUEBA")?"[MODO PRUEBA — NO ENVIAR]\n\n":"")+texto);setEstado("Copiado. Listo para pegar.")}catch{ref.current?.focus();ref.current?.select();setEstado("No se pudo copiar automáticamente. Seleccioná y copiá el mensaje.")}}
- return <section className="space-y-4 rounded-xl border bg-white p-4 text-slate-900"><h2 className="text-xl font-bold">Respuestas rápidas para WhatsApp</h2><p className="text-sm text-slate-600">Tildá las respuestas que necesites y copialas juntas. Seleccioná Primer contacto solo al iniciar una conversación. Los mensajes de seguimiento no repiten el saludo.</p>{prueba&&<p className="rounded bg-orange-100 p-2 text-sm">Modo prueba: ejemplos ficticios.</p>}{error&&!prueba&&<p role="alert" className="text-red-700">{error}</p>}<div className="grid gap-2 sm:grid-cols-2"><input aria-label="Buscar respuesta" placeholder="Ej.: app, pago, certificado..." autoComplete="off" value={buscar} onChange={e=>setBuscar(e.target.value)} className="rounded border bg-slate-100 p-3"/><select aria-label="Categoría" value={categoria} onChange={e=>setCategoria(e.target.value)} className="rounded border bg-slate-100 p-3"><option value="">Todas las etapas</option>{categorias.map(c=><option key={c}>{c}</option>)}</select></div><p role="status" className="text-sm text-slate-600">{filtradas.length} respuestas{buscar.trim()?" · ordenadas por relevancia":""}</p><div className="grid gap-2 sm:grid-cols-2">{filtradas.map((x,i)=><div key={x.codigo} className={"flex items-start gap-2 rounded-lg border p-3 "+(buscar.trim()&&i===0?"border-blue-400 bg-blue-50":"bg-slate-50")}><label className="flex flex-1 cursor-pointer items-start gap-2"><input type="checkbox" checked={seleccion.includes(x.codigo)} onChange={()=>alternar(x.codigo)} className="mt-1 h-5 w-5 accent-blue-700"/><span><strong className="block">{x.titulo}</strong><small className="text-slate-600">{x.categoria}</small>{buscar.trim()&&i===0&&<small className="block font-semibold text-blue-800">Mejor coincidencia</small>}</span></label><button type="button" onClick={()=>void copiar(prepararRespuesta(x))} className="rounded bg-teal-700 px-2 py-1 text-xs font-bold text-white">Copiar</button></div>)}</div>{!filtradas.length&&<p>No hay respuestas para esta búsqueda.</p>}<div className="space-y-2 rounded-lg border p-3"><p className="font-bold">Mensaje combinado · {elegidas.length} respuestas</p><textarea ref={ref} aria-label="Mensaje combinado" readOnly value={mensaje} rows={8} className="w-full rounded border bg-slate-100 p-3"/><div className="flex flex-wrap gap-2"><button type="button" disabled={!mensaje} onClick={()=>void copiar(mensaje)} className="rounded-lg bg-green-700 px-4 py-3 font-bold text-white disabled:opacity-50">Copiar respuestas seleccionadas</button><button type="button" onClick={()=>{setSeleccion([]);setEstado("")}} className="rounded border px-3 py-2">Limpiar selección</button></div><p role="status" className="text-sm text-slate-700">{estado}</p></div></section>
+ async function copiar(texto:string,combinado=false){try{await navigator.clipboard.writeText(texto);setEstado("Copiado. Listo para pegar en WhatsApp.")}catch{const campo=combinado?refCombinado.current:ref.current;campo?.focus();campo?.select();setEstado("No se pudo copiar automáticamente. Copiá el texto seleccionado manualmente.")}}
+ return <section className="space-y-4 rounded-xl border bg-white p-4 text-slate-900">
+ <h2 className="text-xl font-bold">Respuestas rápidas para WhatsApp</h2>
+ {prueba&&<p className="rounded bg-orange-100 p-2 text-sm">Modo prueba: ejemplos ficticios.</p>}
+ {error&&!prueba&&<p role="alert" className="text-red-700">{error}</p>}
+ <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+ <SelectorRespuestas items={fuente} buscar={buscar} categoria={categoria} actual={actual} onBuscar={v=>{setBuscar(v);setActualCodigo("");setEstado("")}} onCategoria={v=>{setCategoria(v);setActualCodigo("");setEstado("")}} onElegir={v=>{setActualCodigo(v.codigo);setEstado("")}}/>
+ <div className="min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+ <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Vista previa del mensaje</p>
+ {actual?<><h3 className="text-lg font-bold">{actual.titulo}</h3><textarea ref={ref} aria-label="Mensaje listo para copiar" readOnly value={mensajeActual} rows={Math.min(16,Math.max(7,mensajeActual.split("\n").length+3))} className="w-full resize-y rounded-lg border border-slate-300 bg-slate-100 p-3 leading-relaxed"/><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>void copiar(mensajeActual)} className="rounded-lg bg-green-700 px-4 py-3 font-bold text-white">Copiar para WhatsApp</button><button type="button" onClick={()=>alternar(actual.codigo)} className="rounded-lg border border-blue-300 px-3 py-2 font-semibold text-blue-800">{seleccion.includes(actual.codigo)?"Quitar de combinadas":"Agregar a mensaje combinado"}</button></div></>:<p className="text-sm text-slate-600">No hay respuestas que coincidan con la búsqueda.</p>}
+ <p role="status" className="text-sm font-medium text-slate-700">{estado}</p>
+ </div></div>
+ <details className="rounded-lg border p-3" open={seleccion.length>0?true:undefined}><summary className="cursor-pointer font-bold text-blue-800">Combinar varias respuestas · {elegidas.length}</summary>
+ <div className="mt-3 space-y-2"><p className="text-sm text-slate-600">Agregá desde la vista previa las respuestas que necesites. Usá Primer contacto solo al iniciar una conversación.</p>
+ <div className="flex flex-wrap gap-2">{ordenadas.map(x=><button key={x.codigo} type="button" onClick={()=>alternar(x.codigo)} className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1 text-sm">{x.titulo} ×</button>)}</div>
+ <textarea ref={refCombinado} aria-label="Mensaje combinado" readOnly value={mensaje} rows={6} className="w-full rounded border bg-slate-100 p-3"/>
+ <div className="flex flex-wrap gap-2"><button type="button" disabled={!mensaje} onClick={()=>void copiar(mensaje,true)} className="rounded-lg bg-green-700 px-4 py-3 font-bold text-white disabled:opacity-50">Copiar respuestas seleccionadas</button><button type="button" onClick={()=>{setSeleccion([]);setEstado("")}} className="rounded border px-3 py-2">Limpiar selección</button></div></div></details>
+ </section>
 }
