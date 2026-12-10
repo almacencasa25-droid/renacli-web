@@ -25,6 +25,8 @@ function emailValido(email: string) {
   )
 }
 
+const tiposMatricula: Record<string, string> = { sin_certificado: "Primera matrícula sin certificado ni matrícula anterior", con_certificado: "Primera matrícula con certificado de curso", matricula_vencida: "Primera matrícula RENACLI con matrícula anterior vencida" }
+
 function fechaArgentina() {
   const partes =
     new Intl.DateTimeFormat(
@@ -115,6 +117,11 @@ export async function POST(
         formData.get("motivo"),
         80,
       )
+
+    const tipoMatricula = textoSeguro(formData.get("tipo_matricula"), 80)
+    if (tipoMatricula && (motivo !== "matricula" || !Object.prototype.hasOwnProperty.call(tiposMatricula, tipoMatricula))) {
+      return NextResponse.json({ error: "Seleccioná un tipo de matriculación válido." }, { status: 400 })
+    }
 
     const dniEvaluacion = textoSeguro(formData.get("dni_evaluacion"), 24)
 
@@ -235,7 +242,7 @@ export async function POST(
           email,
           telefono,
           motivo,
-          mensaje,
+          mensaje: (tipoMatricula ? "Tipo de solicitud: " + tiposMatricula[tipoMatricula] + "\n\n" : "") + mensaje,
           dni_evaluacion: motivo === "evaluacion" ? dniEvaluacion : null,
           estado:
             "pendiente",
