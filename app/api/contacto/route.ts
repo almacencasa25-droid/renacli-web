@@ -141,6 +141,11 @@ export async function POST(
       )
     }
 
+    const digitosTelefono = telefono.replace(/\D/g, "")
+    if (!/^[+0-9().\s-]+$/.test(telefono) || digitosTelefono.length < 10 || digitosTelefono.length > 15 || /^(\d)\1+$/.test(digitosTelefono)) {
+      return NextResponse.json({ error: "Ingresá un número de celular con código de área (10 a 15 dígitos). Es obligatorio para contactarte por WhatsApp." }, { status: 400 })
+    }
+
     if (!emailValido(email)) {
       return NextResponse.json(
         {
@@ -228,8 +233,7 @@ export async function POST(
         .insert({
           nombre,
           email,
-          telefono:
-            telefono || null,
+          telefono,
           motivo,
           mensaje,
           dni_evaluacion: motivo === "evaluacion" ? dniEvaluacion : null,
