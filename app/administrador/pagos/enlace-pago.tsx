@@ -16,7 +16,7 @@ export default function EnlacePago({ enlace, matricula, importe, titular, concep
     "",
     "Registro Nacional de Climatización y Refrigeración",
     "",
-    transferencia ? "Hola, te compartimos tu solicitud de transferencia directa para abonar el trámite de RENACLI." : "Hola, te compartimos el enlace para abonar el trámite de RENACLI.",
+    transferencia ? "Te compartimos tu solicitud de transferencia directa para abonar el trámite de RENACLI." : "Te compartimos el enlace para abonar el trámite de RENACLI.",
     "",
     ...(titular ? ["*Titular:* " + titular] : []),
     "*Matrícula:* " + (matricula || ""),
