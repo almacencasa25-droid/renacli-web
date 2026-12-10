@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache"
 import { createClient } from "@supabase/supabase-js"
 import BotonCerrarTramite from "./BotonCerrarTramite"
 import AutoActualizarComunicaciones from "./AutoActualizarComunicaciones"
+import CopiarBienvenida from "../pendientes/copiar-bienvenida"
 
 const COOKIE_NAME = "renacli_admin_session"
 
@@ -193,6 +194,23 @@ function etiquetaMotivo(motivo: string) {
   }
 
   return etiquetas[motivo] ?? motivo
+}
+
+function celularWhatsApp(valor: string | null) {
+  const original = String(valor || "").trim()
+  let n = original.replace(/\D/g, "")
+  const internacional = original.startsWith("+") || n.startsWith("00")
+  if (n.startsWith("00")) n = n.slice(2)
+  if (/^549[1-9]\d{9}$/.test(n)) return n
+  if (/^54[1-9]\d{9}$/.test(n)) return "549" + n.slice(2)
+  if (internacional) return !n.startsWith("54") && /^[1-9]\d{9,14}$/.test(n) ? n : ""
+  if (n.startsWith("0")) n = n.slice(1)
+  if (/^[1-9]\d{9}$/.test(n)) return "549" + n
+  if (n.length === 12) {
+    const candidatos = [2,3,4].filter(i => n.slice(i,i+2)==="15").map(i=>n.slice(0,i)+n.slice(i+2)).filter(x=>/^[1-9]\d{9}$/.test(x))
+    if (candidatos.length === 1) return "549" + candidatos[0]
+  }
+  return ""
 }
 
 function etiquetaEstadoConsulta(estado: EstadoConsulta) {
@@ -1932,6 +1950,16 @@ function ConsultaCard({
   const cerrado = Boolean(consulta.cerrado_en)
 
   const textoMensajeInicial = String(consulta.mensaje ?? "").trim()
+  const numeroWhatsApp = celularWhatsApp(consulta.telefono)
+  const respuestaWhatsApp = [
+    "Hola, " + consulta.nombre + ". Te contactamos desde RENACLI (Registro Nacional de Climatización y Refrigeración).",
+    "",
+    "Recibimos tu consulta sobre " + etiquetaMotivo(consulta.motivo).toLowerCase() + ".",
+    ...(consulta.numero_tramite ? ["N.º de trámite: " + consulta.numero_tramite] : []),
+    "",
+    "Estamos a disposición para ayudarte a continuar la gestión por este medio.",
+    "www.renacli.com.ar"
+  ].join("\n")
   const fechaConsultaMs = new Date(consulta.created_at).getTime()
 
   const mensajeInicialYaExiste =
@@ -2075,6 +2103,13 @@ function ConsultaCard({
             {consulta.email}
             {consulta.telefono ? ` · ${consulta.telefono}` : ""}
           </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {numeroWhatsApp ? <a href={"https://wa.me/"+numeroWhatsApp+"?text="+encodeURIComponent(respuestaWhatsApp)} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-lg bg-green-700 px-4 py-2 font-bold text-white hover:bg-green-800">Responder por WhatsApp</a> : <span className="text-sm text-amber-800">{consulta.telefono?"Revisá el formato del teléfono antes de contactar.":"Consulta anterior sin celular registrado."}</span>}
+          </div>
+          <details className="mt-2 text-sm">
+            <summary className="cursor-pointer font-semibold text-teal-800">Copiar mensaje de contacto inicial</summary>
+            <CopiarBienvenida mensaje={respuestaWhatsApp} etiqueta="Copiar respuesta inicial" filas={5}/>
+          </details>
 
           <p
             style={{
