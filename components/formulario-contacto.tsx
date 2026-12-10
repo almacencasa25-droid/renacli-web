@@ -1,7 +1,24 @@
 "use client"
 
 import { useState } from "react"
-import { Mail, Send } from "lucide-react"
+import { Mail, Send, MessageCircle } from "lucide-react"
+import { createClient } from "@supabase/supabase-js"
+
+async function obtenerWhatsApp() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+  if (!url || !key) return ""
+  const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
+  const { data, error } = await db.from("configuracion_publica").select("whatsapp").eq("id", 1).maybeSingle()
+  if (error) return ""
+  let n = String(data?.whatsapp || "").replace(/\D/g, "")
+  if (n.startsWith("00")) n = n.slice(2)
+  if (n.startsWith("0")) n = n.slice(1)
+  if (n.length === 10) n = "549" + n
+  return /^[1-9]\d{9,14}$/.test(n) ? n : ""
+}
+
+const motivos: Record<string, string> = { matricula: "Matrícula RENACLI", renovacion: "Renovación", documentacion: "Documentación", evaluacion: "Evaluación", reclamo: "Reclamo o inconveniente", instituciones: "Instituciones", otro: "Otro" }
 
 type EstadoEnvio =
   | "idle"
@@ -24,10 +41,22 @@ export function FormularioContacto() {
     setNumeroTramite,
   ] = useState("")
 
+  const [whatsapp, setWhatsapp] = useState("")
+  const [mensajeWhatsApp, setMensajeWhatsApp] = useState("")
+  const [buscandoWhatsApp, setBuscandoWhatsApp] = useState(false)
+
+  async function cargarWhatsApp() {
+    setBuscandoWhatsApp(true)
+    try { setWhatsapp(await obtenerWhatsApp()) }
+    catch { setWhatsapp("") }
+    finally { setBuscandoWhatsApp(false) }
+  }
+
   async function enviarFormulario(
     event: React.FormEvent<HTMLFormElement>,
   ) {
     event.preventDefault()
+    if (estado === "enviando" || estado === "ok") return
 
     const formulario =
       event.currentTarget
@@ -63,6 +92,25 @@ export function FormularioContacto() {
         )
       }
 
+      if (!/^REN-\d{8}-\d{6}$/.test(String(resultado?.numeroTramite || ""))) {
+        throw new Error("No se recibió un número de trámite válido. Consultá con RENACLI antes de reenviar.")
+      }
+      const valor = (campo: string) => String(datos.get(campo) || "").trim()
+      setMensajeWhatsApp([
+        "*NUEVA CONSULTA WEB | RENACLI*",
+        "",
+        "*N.º de trámite:* " + resultado.numeroTramite,
+        "*Nombre y apellido:* " + valor("nombre"),
+        "*Correo:* " + valor("email").toLowerCase(),
+        "*Teléfono:* " + (valor("telefono") || "No informado"),
+        "*Motivo:* " + (motivos[valor("motivo")] || valor("motivo")),
+        ...(valor("motivo") === "evaluacion" ? ["DNI de evaluación registrado en el trámite."] : []),
+        "",
+        "*Consulta:*",
+        valor("mensaje"),
+        "",
+        "Consulta registrada desde www.renacli.com.ar"
+      ].join("\n"))
       formulario.reset()
       setMotivoSeleccionado("")
 
@@ -74,13 +122,9 @@ export function FormularioContacto() {
       )
 
       setMensajeEstado(
-        "Tu consulta fue enviada correctamente. Guardá el número de trámite para realizar el seguimiento.",
+        "Tu consulta quedó registrada. Enviá el mensaje por WhatsApp para que podamos atenderte por ese medio.",
       )
-      if (resultado?.numeroTramite) {
-        window.setTimeout(() => {
-          window.location.assign("/tramite?numero=" + encodeURIComponent(resultado.numeroTramite))
-        }, 800)
-      }
+      void cargarWhatsApp()
     } catch (error) {
       setEstado("error")
 
@@ -121,10 +165,7 @@ export function FormularioContacto() {
             </h2>
 
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Enviá tu consulta mediante este
-              formulario. RENACLI recibirá el
-              mensaje para su revisión y
-              seguimiento.
+              Completá el formulario para generar tu número de trámite. Luego enviá la consulta al WhatsApp oficial de RENACLI con los datos ya preparados.
             </p>
           </div>
         </div>
@@ -288,7 +329,7 @@ export function FormularioContacto() {
               {estado ===
               "enviando"
                 ? "Enviando..."
-                : "Enviar consulta"}
+                : estado === "ok" ? "Trámite registrado" : "Generar número de trámite"}
             </button>
 
             {mensajeEstado &&
@@ -321,7 +362,13 @@ export function FormularioContacto() {
                     el estado del trámite y
                     continuar el seguimiento.
                   </p>
-                  <a href={"/tramite?numero=" + encodeURIComponent(numeroTramite)} className="mt-3 inline-flex rounded-lg bg-green-800 px-4 py-3 text-sm font-bold text-white">Continuar al chat de RENACLI</a>
+                  <div className="mt-4 space-y-3 rounded-lg border border-green-300 bg-white p-4">
+                    <p className="font-bold text-green-950">Último paso: enviar por WhatsApp</p>
+                    <p className="text-sm text-green-900">No hace falta volver a escribir tus datos. Abrí WhatsApp y presioná Enviar en la conversación con RENACLI.</p>
+                    {whatsapp ? <a href={"https://wa.me/" + whatsapp + "?text=" + encodeURIComponent(mensajeWhatsApp)} target="_blank" rel="noopener noreferrer" className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-green-700 px-4 py-3 text-sm font-bold text-white hover:bg-green-800"><MessageCircle className="size-5" aria-hidden="true"/> Enviar consulta por WhatsApp</a> : buscandoWhatsApp ? <p role="status" className="text-sm">Cargando contacto oficial…</p> : <><p role="alert" className="text-sm text-amber-800">El trámite ya está guardado. No se pudo cargar el WhatsApp oficial. Podés reintentar sin generar otro trámite.</p><button type="button" onClick={()=>void cargarWhatsApp()} className="rounded-lg border px-4 py-2 text-sm font-bold">Reintentar WhatsApp</button></>}
+                    <details className="text-sm"><summary className="cursor-pointer font-semibold text-green-900">Ver mensaje preparado</summary><textarea readOnly value={mensajeWhatsApp} rows={9} className="mt-2 w-full rounded border bg-slate-100 p-3 text-slate-900" aria-label="Mensaje para WhatsApp"/></details>
+                  </div>
+                  <a href={"/tramite?numero=" + encodeURIComponent(numeroTramite)} className="mt-3 inline-flex rounded-lg border border-green-800 px-4 py-3 text-sm font-bold text-green-900">Consultar estado del trámite</a>
                 </div>
               ) : null}
             </div>
@@ -330,8 +377,7 @@ export function FormularioContacto() {
           <p className="text-xs leading-relaxed text-muted-foreground">
             Los datos ingresados serán
             utilizados únicamente para
-            gestionar y responder la consulta
-            enviada a RENACLI.
+            gestionar y responder la consulta enviada a RENACLI. Al continuar por WhatsApp, compartirás los datos de contacto y el mensaje con el número oficial; el DNI de evaluación permanece en el registro.
           </p>
         </form>
       </div>
