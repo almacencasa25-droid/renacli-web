@@ -4,6 +4,7 @@ import { redirect } from "next/navigation"
 import { createClient } from "@supabase/supabase-js"
 import FotoMatriculado from "../../components/foto-matriculado"
 import ClaveAppTecnico from "../../components/clave-app-tecnico"
+import EspecialidadesMatricula from "../../components/especialidades-matricula"
 
 const COOKIE_NAME = "renacli_admin_session"
 
@@ -2095,19 +2096,19 @@ export default async function AdministradorPage({
   const unicos = (valores: Array<string | null | undefined>) => Array.from(new Map(valores.map(v => String(v || "").trim()).filter(Boolean).map(v => [v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("es-AR"), v])).values()).sort((a,b)=>a.localeCompare(b,"es-AR"))
   const sugerenciasProvincia = unicos(["Buenos Aires","Catamarca","Chaco","Chubut","Ciudad Autónoma de Buenos Aires","Córdoba","Corrientes","Entre Ríos","Formosa","Jujuy","La Pampa","La Rioja","Mendoza","Misiones","Neuquén","Río Negro","Salta","San Juan","San Luis","Santa Cruz","Santa Fe","Santiago del Estero","Tierra del Fuego","Tucumán",...todosMatriculados.map(m=>m.provincia)])
   const sugerenciasLocalidad = unicos(todosMatriculados.map(m=>m.localidad))
-  const sugerenciasEspecialidad = unicos([
-    "Climatización y refrigeración",
+  const opcionesEspecialidad = [
     "Instalación de aires acondicionados tipo split",
-    "Instalación, mantenimiento y reparación de aires acondicionados tipo split",
-    "Instalación, mantenimiento y reparación de aires acondicionados piso-techo",
-    "Diagnóstico y reparación de equipos de climatización Inverter",
-    "Reparación y mantenimiento de heladeras y freezers",
+    "Mantenimiento y reparación de aires acondicionados tipo split",
+    "Equipos de climatización piso-techo",
+    "Diagnóstico y reparación de equipos Inverter",
+    "Reparación y mantenimiento de heladeras",
+    "Reparación y mantenimiento de freezers",
     "Refrigeración comercial: exhibidoras, vitrinas y conservadoras",
     "Instalación, mantenimiento y reparación de cámaras frigoríficas",
     "Instalación, mantenimiento y reparación de sistemas centrales de climatización",
-    "Climatización y refrigeración doméstica y comercial",
-    ...todosMatriculados.map(m=>m.especialidad)
-  ])
+    "Climatización y refrigeración doméstica y comercial"
+  ]
+  const sugerenciasEspecialidad = unicos(todosMatriculados.map(m=>m.especialidad))
 
   const vigentes = todosMatriculados.filter(
     m => estadoEfectivo(m) === "vigente"
@@ -2860,15 +2861,7 @@ export default async function AdministradorPage({
                   requerido
                 />
 
-                <Campo
-                  nombre="especialidad"
-                  sugerencias={sugerenciasEspecialidad}
-                  etiqueta="Especialidad"
-                  valor={
-                    matriculadoEditar.especialidad
-                  }
-                  requerido
-                />
+                <EspecialidadesMatricula key={"editar-"+matriculadoEditar.id} opciones={opcionesEspecialidad} anteriores={sugerenciasEspecialidad} valor={matriculadoEditar.especialidad}/>
 
                 <label style={{ display: "block" }}>
                   <span style={{ display: "block", fontWeight: "bold", marginBottom: "8px" }}>Categoría técnica</span>
@@ -3194,12 +3187,7 @@ export default async function AdministradorPage({
                   requerido
                 />
 
-                <Campo
-                  nombre="especialidad"
-                  sugerencias={sugerenciasEspecialidad}
-                  etiqueta="Especialidad"
-                  requerido
-                />
+                <EspecialidadesMatricula key="nueva-matricula" opciones={opcionesEspecialidad} anteriores={sugerenciasEspecialidad}/>
 
                 <input type="hidden" name="categoria_tecnica" value="base" />
 
