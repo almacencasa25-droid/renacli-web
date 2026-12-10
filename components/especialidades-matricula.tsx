@@ -1,0 +1,16 @@
+"use client"
+import {useState} from "react"
+const separar=(v:string|null|undefined)=>String(v||"").split(/;\s*/).map(s=>s.trim()).filter(Boolean)
+const clave=(v:string)=>v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLocaleLowerCase("es-AR")
+const unicos=(v:string[])=>Array.from(new Map(v.filter(Boolean).map(s=>[clave(s),s])).values())
+export default function EspecialidadesMatricula({opciones,anteriores=[],valor}:{opciones:string[];anteriores?:string[];valor?:string|null}){
+ const [seleccion,setSeleccion]=useState(()=>unicos(separar(valor)))
+ const [agregadas,setAgregadas]=useState<string[]>([])
+ const [otra,setOtra]=useState("")
+ const principales=unicos([...opciones,...separar(valor),...agregadas])
+ const historicas=unicos(anteriores.flatMap(separar)).filter(v=>!principales.some(o=>clave(o)===clave(v)))
+ function alternar(v:string,marcada:boolean){setSeleccion(prev=>marcada?unicos([...prev,v]):prev.filter(s=>clave(s)!==clave(v)))}
+ function agregar(){const v=otra.trim();if(!v||v.includes(";"))return;setAgregadas(prev=>unicos([...prev,v]));alternar(v,true);setOtra("")}
+ const casilla=(v:string,i:number,principal=false)=><label key={clave(v)} className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 hover:bg-blue-50"><input type="checkbox" checked={seleccion.some(s=>clave(s)===clave(v))} onChange={e=>alternar(v,e.target.checked)} required={principal&&i===0&&seleccion.length===0} className="mt-0.5 h-5 w-5 shrink-0 accent-blue-700"/><span>{v}</span></label>
+ return <fieldset style={{gridColumn:"1 / -1"}} className="min-w-0 space-y-3 rounded-xl border border-slate-300 bg-white p-4"><legend className="px-2 font-bold">Especialidades acreditadas *</legend><p className="text-sm text-slate-600">Tildá todas las que correspondan. El detalle se completa automáticamente.</p><div className="grid gap-2 sm:grid-cols-2">{principales.map((v,i)=>casilla(v,i,true))}</div>{historicas.length>0&&<details className="rounded-lg border p-3"><summary className="cursor-pointer font-semibold">Otras especialidades registradas</summary><div className="mt-3 grid gap-2 sm:grid-cols-2">{historicas.map((v,i)=>casilla(v,i))}</div></details>}<details className="rounded-lg border p-3"><summary className="cursor-pointer font-semibold">Agregar especialidad personalizada</summary><div className="mt-2 flex flex-wrap items-center gap-2"><input value={otra} maxLength={180} onChange={e=>setOtra(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();agregar()}}} placeholder="Nueva especialidad" aria-label="Nueva especialidad" className="min-w-0 flex-1 rounded border bg-slate-100 p-2"/><button type="button" disabled={!otra.trim()||otra.includes(";")} onClick={agregar} className="rounded bg-blue-800 px-4 py-2 font-bold text-white disabled:opacity-50">Agregar y tildar</button></div></details><label className="block font-semibold">Detalle de especialidades<textarea name="especialidad" readOnly value={seleccion.join("; ")} rows={3} className="mt-2 w-full rounded-lg border bg-slate-100 p-3 font-normal" placeholder="Seleccioná al menos una especialidad"/></label><p aria-live="polite" className="text-sm text-slate-600">{seleccion.length} seleccionadas. Se guardan al confirmar la matrícula.</p></fieldset>
+}
