@@ -3,6 +3,9 @@ import { Suspense, type ReactNode } from "react"
 import { cookies } from "next/headers"
 import { createHash, timingSafeEqual } from "node:crypto"
 import SolapasAdmin from "./solapas-admin"
+import AccesoRespuestas from "../../components/acceso-respuestas"
+import {dbEconomia} from "./economia"
+import type {RespuestaRapida} from "../../components/respuestas-rapidas"
 
 export default async function AdministradorLayout({children}:{children:ReactNode}){
   const password=process.env.RENACLI_ADMIN_PASSWORD
@@ -10,7 +13,25 @@ export default async function AdministradorLayout({children}:{children:ReactNode
   const esperado=Buffer.from(createHash("sha256").update(password||"").digest("hex"))
   const recibido=Buffer.from(token)
   const autorizado=!!password&&recibido.length===esperado.length&&timingSafeEqual(recibido,esperado)
-  return <>{autorizado&&<><div style={{padding:"0 12px"}}><Suspense fallback={<p style={{fontSize:12}}>Consultando vencimiento del dominio…</p>}><AvisoDominio/></Suspense></div><Suspense fallback={null}><SolapasAdmin/></Suspense></>}{children}</>
+  return <>{autorizado&&<><div style={{padding:"0 12px"}}><Suspense fallback={<p style={{fontSize:12}}>Consultando vencimiento del dominio…</p>}><AvisoDominio/></Suspense></div><Suspense fallback={null}><SolapasAdmin/></Suspense></>}{children}{autorizado&&<Suspense fallback={null}><BancoContextualAdmin/></Suspense>}</>
+}
+
+async function BancoContextualAdmin(){
+ let items:RespuestaRapida[]=[],error="";
+ try{
+  const db=dbEconomia()
+  const q=await db.from("renacli_respuestas_manuales").select("codigo,categoria,titulo,texto").order("categoria").order("titulo")
+  if(q.error)throw Error("Banco no disponible")
+  items=await Promise.all((q.data||[]).map(async item=>{
+   let renderizado=item.texto;
+   if(item.texto.includes("{{")){
+    const r=await db.rpc("renacli_renderizar_respuesta",{p_plantilla:item.texto})
+    renderizado=r.error||typeof r.data!=="string"?"No se pudo consultar el valor vigente. Administración debe confirmar el importe antes de realizar el pago.":r.data
+   }
+   return {codigo:item.codigo,categoria:item.categoria,titulo:item.titulo,renderizado}
+  }))
+ }catch{error="No se pudo consultar el banco de respuestas."}
+ return <AccesoRespuestas items={items} error={error}/>
 }
 
 type EventoDominio = { eventAction?: string; eventDate?: string }
