@@ -20,6 +20,8 @@ async function obtenerWhatsApp() {
 
 const motivos: Record<string, string> = { matricula: "Matrícula RENACLI", renovacion: "Renovación", documentacion: "Documentación", evaluacion: "Evaluación", reclamo: "Reclamo o inconveniente", instituciones: "Instituciones", otro: "Otro" }
 
+const tiposMatricula: Record<string, string> = { sin_certificado: "Primera matrícula sin certificado ni matrícula anterior", con_certificado: "Primera matrícula con certificado de curso", matricula_vencida: "Primera matrícula RENACLI con matrícula anterior vencida" }
+
 type EstadoEnvio =
   | "idle"
   | "enviando"
@@ -113,6 +115,7 @@ export function FormularioContacto() {
         "*Correo:* " + valor("email").toLowerCase(),
         "*Celular / WhatsApp:* " + valor("telefono"),
         "*Motivo:* " + (motivos[valor("motivo")] || valor("motivo")),
+        ...(valor("tipo_matricula") && tiposMatricula[valor("tipo_matricula")] ? ["*Tipo de solicitud:* " + tiposMatricula[valor("tipo_matricula")]] : []),
         ...(valor("motivo") === "evaluacion" ? ["DNI de evaluación registrado en el trámite."] : []),
         "",
         "*Consulta:*",
@@ -131,7 +134,7 @@ export function FormularioContacto() {
       )
 
       setMensajeEstado(
-        "Tu consulta quedó registrada. Enviá el mensaje por WhatsApp para que podamos atenderte por ese medio.",
+        "Tu consulta quedó registrada. RENACLI podrá contactarte al celular informado. Si querés, también podés iniciar el chat por WhatsApp.",
       )
       void cargarWhatsApp()
     } catch (error) {
@@ -174,7 +177,7 @@ export function FormularioContacto() {
             </h2>
 
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Completá el formulario para generar tu número de trámite. Luego enviá la consulta al WhatsApp oficial de RENACLI con los datos ya preparados.
+              Completá el formulario para generar tu número de trámite. RENACLI podrá contactarte por WhatsApp usando el celular que registres.
             </p>
           </div>
         </div>
@@ -256,11 +259,11 @@ export function FormularioContacto() {
                 </option>
 
                 <option value="matricula">
-                  Matrícula RENACLI
+                  Primera matrícula RENACLI
                 </option>
 
                 <option value="renovacion">
-                  Renovación
+                  Renovación de matrícula RENACLI
                 </option>
 
                 <option value="documentacion">
@@ -285,6 +288,16 @@ export function FormularioContacto() {
               </select>
             </label>
           </div>
+
+          {motivoSeleccionado === "matricula" && (
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-semibold text-foreground">¿Cuál es tu situación?</span>
+              <select name="tipo_matricula" required defaultValue="" className="w-full rounded-lg border border-input bg-slate-100 px-3 py-3 text-sm text-foreground">
+                <option value="" disabled>Seleccioná una opción</option>
+                {Object.entries(tiposMatricula).map(([valor, texto]) => <option key={valor} value={valor}>{texto}</option>)}
+              </select>
+            </label>
+          )}
 
           {motivoSeleccionado === "evaluacion" && (
             <label className="block">
@@ -375,8 +388,8 @@ export function FormularioContacto() {
                     continuar el seguimiento.
                   </p>
                   <div className="mt-4 space-y-3 rounded-lg border border-green-300 bg-white p-4">
-                    <p className="font-bold text-green-950">Último paso: enviar por WhatsApp</p>
-                    <p className="text-sm text-green-900">No hace falta volver a escribir tus datos. Abrí WhatsApp y presioná Enviar en la conversación con RENACLI.</p>
+                    <p className="font-bold text-green-950">Contacto opcional por WhatsApp</p>
+                    <p className="text-sm text-green-900">Tu trámite ya está registrado. Si preferís iniciar vos la conversación, abrí WhatsApp y presioná Enviar.</p>
                     {whatsapp ? <a href={"https://wa.me/" + whatsapp + "?text=" + encodeURIComponent(mensajeWhatsApp)} target="_blank" rel="noopener noreferrer" className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-green-700 px-4 py-3 text-sm font-bold text-white hover:bg-green-800"><MessageCircle className="size-5" aria-hidden="true"/> Enviar consulta por WhatsApp</a> : buscandoWhatsApp ? <p role="status" className="text-sm">Cargando contacto oficial…</p> : <><p role="alert" className="text-sm text-amber-800">El trámite ya está guardado. No se pudo cargar el WhatsApp oficial. Podés reintentar sin generar otro trámite.</p><button type="button" onClick={()=>void cargarWhatsApp()} className="rounded-lg border px-4 py-2 text-sm font-bold">Reintentar WhatsApp</button></>}
                     <details className="text-sm"><summary className="cursor-pointer font-semibold text-green-900">Ver mensaje preparado</summary><textarea readOnly value={mensajeWhatsApp} rows={9} className="mt-2 w-full rounded border bg-slate-100 p-3 text-slate-900" aria-label="Mensaje para WhatsApp"/></details>
                   </div>
