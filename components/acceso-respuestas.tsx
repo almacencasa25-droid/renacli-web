@@ -13,7 +13,7 @@ const etapas:Record<EtapaRespuesta,{titulo:string;codigos:string[]}>={
  acreditacion:{titulo:"Acreditación y entrega",codigos:["comprobante-recibido","acreditado","comprobante","terminos","bienvenida","credencial-fisica","documentos-app"]},
  beneficios:{titulo:"Credencial, garantías y consultas posteriores",codigos:["credencial-fisica","documentos-app","no-adulterar","garantia-marca","garantias","ampliacion","antiguedad","cambio-telefono","renovacion"]}
 }
-export default function AccesoRespuestas({items,error="",prueba=false,etapa,contexto="",barra=false}:{items:RespuestaRapida[];error?:string;prueba?:boolean;etapa?:EtapaRespuesta;contexto?:string;barra?:boolean}){
+export default function AccesoRespuestas({items,error="",prueba=false,etapa,contexto="",barra=false,omitirPendientes=false}:{items:RespuestaRapida[];error?:string;prueba?:boolean;etapa?:EtapaRespuesta;contexto?:string;barra?:boolean;omitirPendientes?:boolean}){
  const pathname=usePathname()
  const actualEtapa=etapa||(pathname.includes("evaluacion")?"evaluacion":pathname.includes("/pagos")?"pago":pathname.includes("/pendientes")?"vinculacion":pathname.includes("comunicaciones")?"atencion":"documentacion")
  const config=etapas[actualEtapa]
@@ -22,6 +22,7 @@ export default function AccesoRespuestas({items,error="",prueba=false,etapa,cont
  useEffect(()=>{if(!abierto)return;const cerrar=(e:KeyboardEvent)=>{if(e.key==="Escape"&&!e.defaultPrevented)setAbierto(false)};window.addEventListener("keydown",cerrar);return()=>window.removeEventListener("keydown",cerrar)},[abierto])
  function abrir(codigo=""){setInicial(codigo);setVersion(v=>v+1);setAbierto(true)}
  const sugeridas=config.codigos.map(c=>items.find(x=>x.codigo===c)).filter((x):x is RespuestaRapida=>!!x).slice(0,4)
+ if(omitirPendientes&&pathname==="/administrador/pendientes")return null
  return <>
  {barra&&<aside className="mb-4 rounded-xl border border-teal-200 bg-teal-50 p-3 text-slate-900"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs font-bold uppercase tracking-wider text-teal-800">Ayuda para responder</p><p className="font-bold text-teal-950">{config.titulo}</p></div><button type="button" onClick={()=>abrir()} className="rounded-lg bg-teal-700 px-3 py-2 font-bold text-white">Abrir respuestas</button></div>{sugeridas.length>0&&<div className="mt-2 flex flex-wrap gap-2">{sugeridas.map(x=><button key={x.codigo} type="button" onClick={()=>abrir(x.codigo)} className="rounded-md border border-teal-300 bg-white px-3 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-100">{x.titulo}</button>)}</div>}</aside>}
  {!abierto&&<button type="button" onClick={()=>abrir()} className="fixed bottom-4 right-4 z-[70] inline-flex items-center gap-2 rounded-full border border-white/70 bg-teal-800 px-4 py-3 font-bold text-white shadow-lg hover:bg-teal-900" aria-label="Abrir respuestas rápidas sin salir del trámite"><MessageCircle size={21}/> Respuestas rápidas</button>}
