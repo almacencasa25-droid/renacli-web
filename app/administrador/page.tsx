@@ -9,6 +9,8 @@ import EspecialidadesMatricula from "../../components/especialidades-matricula"
 const COOKIE_NAME = "renacli_admin_session"
 
 type MatriculadoAdmin = {
+  registro_provisorio?: boolean
+  registro_cancelado_en?: string | null
   id: number
   numero_matricula: string | null
   apellido_nombre: string | null
@@ -1202,7 +1204,7 @@ async function renovarMatriculado(
   } = await supabase
     .from("matriculados")
     .select(
-      "id, estado, numero_matricula, fecha_emision"
+      "id, estado, numero_matricula, fecha_emision, registro_provisorio"
     )
     .eq("id", id)
     .maybeSingle()
@@ -1210,6 +1212,7 @@ async function renovarMatriculado(
   if (
     errorLectura ||
     !matriculado ||
+    matriculado.registro_provisorio ||
     !matriculado.numero_matricula ||
     String(matriculado.estado || "")
       .toLowerCase()
@@ -1461,7 +1464,9 @@ async function buscarMatriculados(
         fecha_aceptacion_terminos,
         version_reglamento,
         version_privacidad,
-        estrellas_manuales
+        estrellas_manuales,
+        registro_provisorio,
+        registro_cancelado_en
       `
     )
     .or(
@@ -1634,6 +1639,8 @@ function estadoEfectivo(
     return "suspendida"
   }
 
+  if (matriculado.registro_provisorio) return "provisoria"
+
   if (
     matriculado.fecha_vencimiento &&
     matriculado.fecha_vencimiento.slice(0, 10) <
@@ -1707,7 +1714,7 @@ async function bonificarPeriodo(formData: FormData) {
   const motivo=String(formData.get("motivo")||"").trim()
   const q=String(formData.get("q")||"")
   const listado=String(formData.get("listado")||"")
-  const destino=["vigentes","vencidas","suspendidas","bajas","proximas"].includes(listado)
+  const destino=["vigentes","vencidas","suspendidas","bajas","proximas","provisorias"].includes(listado)
     ? "/administrador?listado="+encodeURIComponent(listado)
     : "/administrador?buscar=1&q="+encodeURIComponent(q||matricula)
   if (!Number.isSafeInteger(id)||id<=0||!/^RNC-\d{6}$/.test(matricula)||!/^\d{4}-\d{2}-\d{2}$/.test(vencimiento)||motivo.length<3||motivo.length>500||formData.get("confirmar")!=="on") redirect(destino+"&error=bonificacion_datos")
@@ -1728,7 +1735,7 @@ function EstadoPagoMatriculado({m,pago,error,q="",listado=""}:{m:MatriculadoAdmi
   const renovado=!!m.fecha_emision&&!!m.fecha_ultima_acreditacion&&m.fecha_ultima_acreditacion.slice(0,10)>m.fecha_emision.slice(0,10)
   return <div style={{display:"flex",flexDirection:"column",alignItems:"flex-start",gap:6,minWidth:190,maxWidth:"100%"}}>
     <span style={{display:"inline-flex",padding:"6px 11px",borderRadius:8,fontSize:12,fontWeight:800,background:estilo.fondo,color:estilo.color}}>{estilo.texto}</span>
-    {vence&&<span style={{fontSize:12,color:"#475569"}}>Período hasta {formatearFecha(vence)}</span>}
+    {m.registro_provisorio?<span style={{fontSize:12,color:"#92400e",fontWeight:700}}>REGISTRO PROVISORIO · La vigencia comienza al acreditar.</span>:vence&&<span style={{fontSize:12,color:"#475569"}}>Período hasta {formatearFecha(vence)}</span>}
     {pago?.estado==="bonificado"&&pago.detalle&&<span style={{fontSize:12,color:"#475569",overflowWrap:"anywhere"}}>Motivo: {pago.detalle}</span>}
     {m.numero_matricula&&<a href={"/administrador/pendientes?id="+m.id} style={{fontWeight:700,color:"#0d5689",fontSize:13}}>Seguimiento de matriculación</a>}
     {pago?.estado==="pendiente"&&<a href="/administrador/pagos" style={{fontWeight:700,color:"#0d5689",fontSize:13}}>Ver gestión de pagos</a>}
@@ -1741,7 +1748,7 @@ function EstadoPagoMatriculado({m,pago,error,q="",listado=""}:{m:MatriculadoAdmi
         <input type="hidden" name="q" value={q}/>
         <input type="hidden" name="listado" value={listado}/>
         <label style={{fontSize:13,fontWeight:700}}>Motivo (obligatorio)<input name="motivo" required minLength={3} maxLength={500} placeholder="Ej.: promoción por recomendación" style={{width:"100%",boxSizing:"border-box",padding:8,background:"white",border:"1px solid #94a3b8",borderRadius:6,marginTop:4}}/></label>
-        <span style={{fontSize:12,color:"#475569"}}>Bonificación del 100% del período ya emitido. No cambia el vencimiento ni acredita dinero.</span>
+        <span style={{fontSize:12,color:"#475569"}}>{m.registro_provisorio?"Bonificación del 100%: confirma el alta e inicia la vigencia. No acredita dinero.":"Bonificación del 100% del período ya emitido. No cambia el vencimiento ni acredita dinero."}</span>
         <label style={{fontSize:12}}><input name="confirmar" type="checkbox" required/> Confirmo la bonificación de esta matrícula.</label>
         <button type="submit" style={{background:"#1d4ed8",color:"white",padding:8,border:0,borderRadius:6,fontWeight:700}}>Registrar bonificación</button>
       </form>
@@ -2110,6 +2117,7 @@ export default async function AdministradorPage({
   ]
   const sugerenciasEspecialidad = unicos(todosMatriculados.map(m=>m.especialidad))
 
+  const provisorias = todosMatriculados.filter(m=>estadoEfectivo(m)==="provisoria")
   const vigentes = todosMatriculados.filter(
     m => estadoEfectivo(m) === "vigente"
   )
@@ -2143,7 +2151,7 @@ export default async function AdministradorPage({
   )
 
   const matriculadosListado =
-    listado === "vigentes"
+    listado === "provisorias" ? provisorias : listado === "vigentes"
       ? vigentes
       : listado === "vencidas"
         ? vencidas
@@ -2184,7 +2192,7 @@ export default async function AdministradorPage({
   }
 
   const tituloListado =
-    listado === "vigentes"
+    listado === "provisorias" ? "Registros provisorios" : listado === "vigentes"
       ? "Matrículas vigentes"
       : listado === "vencidas"
         ? "Matrículas vencidas"
@@ -3770,23 +3778,17 @@ export default async function AdministradorPage({
 
                       <Dato
                         titulo="Alta original"
-                        valor={formatearFecha(
-                          matriculado.fecha_emision
-                        )}
+                        valor={matriculado.registro_provisorio?"Pendiente de acreditación":formatearFecha(matriculado.fecha_emision)}
                       />
 
                       <Dato
                         titulo="Última acreditación"
-                        valor={formatearFecha(
-                          matriculado.fecha_ultima_acreditacion
-                        )}
+                        valor={matriculado.registro_provisorio?"Pendiente de acreditación":formatearFecha(matriculado.fecha_ultima_acreditacion)}
                       />
 
                       <Dato
                         titulo="Vencimiento"
-                        valor={formatearFecha(
-                          matriculado.fecha_vencimiento
-                        )}
+                        valor={matriculado.registro_provisorio?"Pendiente de acreditación":formatearFecha(matriculado.fecha_vencimiento)}
                       />
                     </div>
 
@@ -4626,6 +4628,11 @@ export default async function AdministradorPage({
 
                   {[
                     {
+                      titulo: "Registros provisorios",
+                      cantidad: provisorias.length,
+                      href: "/administrador?listado=provisorias",
+                    },
+                    {
                       titulo: "Vigentes",
                       cantidad: vigentes.length,
                       href: "/administrador?listado=vigentes",
@@ -4769,10 +4776,7 @@ export default async function AdministradorPage({
                           {m.numero_matricula ||
                             "SIN MATRÍCULA"}{" "}
                           · Estado:{" "}
-                          {estadoEfectivo(m)} · Vence:{" "}
-                          {formatearFecha(
-                            m.fecha_vencimiento
-                          )}
+                          {estadoEfectivo(m)} · {m.registro_provisorio?"Vigencia pendiente de acreditación":"Vence: "+formatearFecha(m.fecha_vencimiento)}
                         </div>
                         <div
                           style={{
@@ -4798,7 +4802,7 @@ export default async function AdministradorPage({
                             Ver / administrar
                           </a>
 
-                          {estadoEfectivo(m) !== "baja" && (
+                          {estadoEfectivo(m) !== "baja" && !m.registro_provisorio && (
                             <>
                               <a
                                 href={`/administrador?renovar=${m.id}&q=${encodeURIComponent(
