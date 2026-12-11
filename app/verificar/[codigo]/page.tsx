@@ -14,6 +14,7 @@ export const metadata = { title: "Verificación de credencial | RENACLI", robots
 
 type EstadoPublico =
   | "no_verificada"
+  | "provisoria"
   | "vigente"
   | "vencida"
   | "suspendida"
@@ -122,6 +123,7 @@ function calcularEstado(
 ): EstadoPublico {
   if (!acreditacionActual) return "baja"
   const valor = (estado ?? "").trim().toLowerCase()
+  if (valor === "provisoria") return "provisoria"
   if (["baja", "liberada", "liberado", "dada de baja"].includes(valor)) return "baja"
   if (["suspendida", "suspendido"].includes(valor)) return "suspendida"
   if (["vencida", "vencido"].includes(valor)) return "vencida"
@@ -135,6 +137,8 @@ function textoEstado(
   estado: EstadoPublico
 ) {
   switch (estado) {
+    case "provisoria":
+      return "REGISTRO PROVISORIO — SIN VALIDEZ"
     case "vigente":
       return "MATRÍCULA VIGENTE"
 
@@ -156,6 +160,8 @@ function descripcionEstado(
   estado: EstadoPublico
 ) {
   switch (estado) {
+    case "provisoria":
+      return "El número está reservado y el QR permite verificar la solicitud. No acredita una matrícula vigente. La vigencia comenzará al acreditarse el pago."
     case "vigente":
       return "La matrícula se encuentra registrada y vigente dentro del sistema RENACLI."
 
@@ -177,6 +183,8 @@ function estiloEstado(
   estado: EstadoPublico
 ) {
   switch (estado) {
+    case "provisoria":
+      return {contenedor:"border-amber-200 bg-amber-50 text-amber-900",punto:"bg-amber-500",texto:"PROVISORIA · SIN VALIDEZ"}
     case "vigente":
       return {
         contenedor:
@@ -307,7 +315,7 @@ export default async function VerificarCodigoPage({
     : reputacion?.estrellasManuales
 
   const mostrarEstrellas =
-    valorEstrellas != null && valorEstrellas > 0
+    credencial.acreditacion_actual===true&&credencial.estado_matriculado==="vigente"&&valorEstrellas != null && valorEstrellas > 0
 
   const acreditacionActual =
     credencial.acreditacion_actual === true
