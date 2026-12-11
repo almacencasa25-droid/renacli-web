@@ -104,23 +104,14 @@ create or replace view public.matriculados_publicos as
  case when m.autoriza_publicacion then m.telefono end as telefono,
  case when m.autoriza_publicacion then m.localidad end as localidad,
  case when m.autoriza_publicacion then m.provincia end as provincia,
- case when not coalesce((p.pago->>'pendiente')::boolean,false) then coalesce(m.fecha_ultima_acreditacion,m.fecha_emision) end as fecha_emision,
- case when not coalesce((p.pago->>'pendiente')::boolean,false) then m.fecha_vencimiento end as fecha_vencimiento,
- case when m.estado='vigente' and coalesce((p.pago->>'pendiente')::boolean,false) then 'provisoria' else m.estado end as estado,
+ case when not p.pendiente then coalesce(m.fecha_ultima_acreditacion,m.fecha_emision) end as fecha_emision,
+ case when not p.pendiente then m.fecha_vencimiento end as fecha_vencimiento,
+ case when m.estado='vigente' and p.pendiente then 'provisoria' else m.estado end as estado,
  case when m.autoriza_publicacion then m.especialidad end as especialidad,
  case when m.autoriza_publicacion then m.foto_url end as foto_url,
- m.autoriza_publicacion from public.matriculados m cross join lateral (select public.renacli_estado_pago_acceso(m.id) as pago) p where m.numero_matricula is not null;
-
--- Existing explicitly identified first registration: keep the communicated number and deadline.
-do $$
-declare m public.matriculados%rowtype;
-begin
- select * into m from public.matriculados where numero_matricula='RNC-403276' and estado='vigente' and fecha_emision=fecha_ultima_acreditacion for update;
- if found and not m.registro_provisorio and (select count(*) from public.historial_matriculas h where h.matriculado_id=m.id)=1 and exists(select 1 from public.renacli_ordenes_pago o where o.matriculado_id=m.id and o.matricula_snapshot=m.numero_matricula and o.tipo='regularizacion' and o.concepto_snapshot='alta' and o.estado='pendiente' and o.pagado_en is null and o.aplicado_en is null) and not exists(select 1 from public.renacli_ordenes_pago o where o.matriculado_id=m.id and o.estado in ('aplicado','pagado','pagado_manual','bonificado')) then
- update public.matriculados set registro_provisorio=true,registro_reservado_en=m.created_at,registro_vista_en=case when exists(select 1 from public.credenciales_app_tecnico c where c.matriculado_id=m.id and c.dispositivo_id is not null) then now() end where id=m.id;
- update public.historial_matriculas set estado='provisoria' where matriculado_id=m.id and numero_matricula=m.numero_matricula and estado='asignada' and fecha_liberacion is null;
- if not found then raise exception 'No se encontró historial de reserva anterior'; end if;
- update public.numeros_matricula set estado='reservado' where numero=m.numero_matricula and estado='asignado';
- if not found then raise exception 'No se encontró número de reserva anterior'; end if;
- end if;
-end $$;
+ m.autoriza_publicacion from public.matriculados m
+ cross join lateral (select m.registro_provisorio or
+ (exists(select 1 from public.renacli_ordenes_pago o where o.matriculado_id=m.id and o.matricula_snapshot=m.numero_matricula and o.vencimiento_snapshot=m.fecha_vencimiento and o.tipo='regularizacion' and o.estado in ('pendiente','revision'))
+ and not exists(select 1 from public.renacli_ordenes_pago o where o.matriculado_id=m.id and o.matricula_snapshot=m.numero_matricula and o.vencimiento_snapshot=m.fecha_vencimiento and o.tipo='regularizacion' and o.estado in ('pagado','aplicado','pagado_manual','bonificado'))) as pendiente) p
+ where m.numero_matricula is not null;
+-- Existing records are migrated individually in the authorized production database after checking payment and history.
