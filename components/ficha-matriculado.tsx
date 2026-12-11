@@ -86,7 +86,7 @@ export function FichaMatriculado({
 
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Técnico matriculado
+              {matriculado.estado==="provisoria"?"Solicitante · registro provisorio":"Técnico matriculado"}
             </p>
 
             <h2 className="mt-1 text-xl font-bold leading-tight text-foreground text-balance sm:text-2xl">
@@ -98,7 +98,7 @@ export function FichaMatriculado({
                 {matriculado.matricula}
               </p>
 
-              {mostrarEnlace ? (
+              {mostrarEnlace && matriculado.estado!=="provisoria" ? (
                 <Link
                   href={`/matriculado/${matriculado.matricula}#calificacion`}
                   className="inline-flex items-center gap-1.5 rounded-md border border-primary/30 bg-background px-2.5 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -124,7 +124,7 @@ export function FichaMatriculado({
               {matriculado.matricula}
             </h2>
 
-            {mostrarEnlace ? (
+            {mostrarEnlace && matriculado.estado!=="provisoria" ? (
               <Link
                 href={`/matriculado/${matriculado.matricula}#calificacion`}
                 className="inline-flex items-center gap-1.5 rounded-md border border-primary/30 bg-background px-2.5 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
