@@ -25,6 +25,7 @@ import { crearUrlFirmadaFoto } from "@/lib/fotos"
 import { getSupabase, supabaseConfigurado } from "@/lib/supabase"
 
 export type EstadoMatricula =
+  | "provisoria"
   | "vigente"
   | "vencida"
   | "suspendida"
@@ -64,6 +65,11 @@ export const ESTADOS: Record<
     tono: "success" | "warning" | "destructive" | "muted"
   }
 > = {
+  provisoria: {
+    etiqueta: "REGISTRO PROVISORIO — SIN VALIDEZ",
+    descripcion: "El número está reservado. La matriculación y la vigencia comenzarán después de la acreditación del pago.",
+    tono: "warning",
+  },
   vigente: {
     etiqueta: "MATRÍCULA VIGENTE",
     descripcion: "La matrícula se encuentra registrada y vigente dentro del sistema RENACLI.",
@@ -247,6 +253,7 @@ function normalizarEstado(
     .toLowerCase()
     .trim()
 
+  if (texto === "provisoria") return "provisoria"
   if (texto.includes("suspend")) {
     return "suspendida"
   }
