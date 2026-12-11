@@ -27,7 +27,7 @@ async function crear(f:FormData){
  const [{data:m,error:e},{data:cfg,error:ec}]=await Promise.all([db.from("matriculados").select("id,estado,numero_matricula,fecha_emision,fecha_vencimiento,fecha_ultima_acreditacion").eq("numero_matricula",matricula).maybeSingle(),db.from("renacli_transferencia_config").select("alias,titular").eq("id",1).maybeSingle()])
  if(e||ec||!m||m.estado!=="vigente"||!m.fecha_vencimiento||!cfg)volver("datos")
  const codigo=m.fecha_emision&&m.fecha_ultima_acreditacion>m.fecha_emision?"renovacion":"alta"
- const calc=await calcularTransferencia(codigo,f)
+ const calc=await calcularTransferencia(codigo,f,m.id)
  if(!calc)volver("datos")
  const total=calc.total
  const {error}=await db.from("renacli_ordenes_pago").insert({tipo:"regularizacion",matriculado_id:m.id,matricula_snapshot:m.numero_matricula,vencimiento_snapshot:m.fecha_vencimiento,acreditacion_snapshot:m.fecha_ultima_acreditacion,importe:total,canal_pago:"transferencia",...calc.campos,...(calc.bonificado?{estado:"bonificado",aplicado_en:new Date().toISOString(),detalle:"Bonificación especial autorizada por Administración: "+(calc.campos.bonificacion_motivo||"Promoción vigente")}:{transferencia_token:randomUUID(),transferencia_alias:cfg.alias,transferencia_titular:cfg.titular})})
