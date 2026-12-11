@@ -154,7 +154,7 @@ export default async function FichaPage({ params }: Props) {
             <>
               <FichaMatriculado matriculado={matriculado} />
 
-              <CalificacionTecnico
+              {matriculado.estado==="vigente"&&<CalificacionTecnico
                 matricula={matriculado.matricula}
                 reputacionInicial={
                   reputacion ?? {
@@ -165,7 +165,7 @@ export default async function FichaPage({ params }: Props) {
                     estrellasManuales: null,
                   }
                 }
-              />
+              />}
             </>
           ) : (
             <div className="rounded-xl border border-border bg-card p-6 text-center shadow-sm sm:p-10">
