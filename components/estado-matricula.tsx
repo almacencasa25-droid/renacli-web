@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils"
 import { ESTADOS, type EstadoMatricula } from "@/lib/matriculados"
 
 const ESTILOS: Record<EstadoMatricula, { contenedor: string; icono: typeof CheckCircle2 }> = {
+  provisoria: { contenedor: "border-warning/45 bg-warning/15 text-warning-foreground", icono: AlertTriangle },
   vigente: {
     contenedor: "border-success/35 bg-success/10 text-success",
     icono: CheckCircle2,
