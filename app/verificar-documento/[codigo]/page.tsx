@@ -88,12 +88,17 @@ async function comprobarIntegridad(codigo: string, huella: string): Promise<"coi
   try {
     const db = obtenerSupabaseServidor()
     const limite = 10 * 1024 * 1024
-    const {data: certificado, error: errorCert} = await db.from("renacli_certificados_acreditacion").select("pdf_base64").eq("codigo_documento", codigo).eq("estado", "aprobado").maybeSingle()
+    const {data: certificado, error: errorCert} = await db.from("renacli_certificados_acreditacion").select("pdf_base64,pdf_actual_base64,pdf_huellas_anteriores").eq("codigo_documento", codigo).eq("estado", "aprobado").maybeSingle()
     if (errorCert) return "no_disponible"
     let original: Buffer
     if (certificado) {
       if (!certificado.pdf_base64 || certificado.pdf_base64.length > Math.ceil(limite / 3) * 4) return "no_disponible"
       original = Buffer.from(certificado.pdf_base64, "base64")
+      if (Array.isArray(certificado.pdf_huellas_anteriores) && certificado.pdf_huellas_anteriores.includes(huella)) return "coincide"
+      if (certificado.pdf_actual_base64 && certificado.pdf_actual_base64.length <= Math.ceil(limite / 3) * 4) {
+        const actual = Buffer.from(certificado.pdf_actual_base64, "base64")
+        if (actual.length && actual.length <= limite && actual.subarray(0,5).toString() === "%PDF-" && createHash("sha256").update(actual).digest("hex") === huella) return "coincide"
+      }
     } else {
       const {data: doc, error} = await db.from("documentos_pdf_renacli").select("matriculado_id,pdf_path").eq("codigo_documento", codigo).maybeSingle()
       if (error || !doc?.pdf_path || !Number.isSafeInteger(doc.matriculado_id)) return "no_disponible"
