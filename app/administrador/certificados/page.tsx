@@ -22,8 +22,9 @@ async function resolver(f:FormData){
   }else if(c.estado==="solicitado"){
    const {data:m,error:em}=await db.from("matriculados").select("numero_matricula,apellido_nombre,estado,fecha_emision,fecha_ultima_acreditacion,fecha_vencimiento,categoria_tecnica,especialidad").eq("id",c.matriculado_id).maybeSingle()
    const pago=await db.rpc("renacli_estado_pago_acceso",{p_id:c.matriculado_id})
+   const habilitacion=await db.rpc("renacli_documentos_habilitados",{p_id:c.matriculado_id})
    const hoy=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Argentina/Buenos_Aires",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())
-   if(pago.error||typeof pago.data?.pendiente!=="boolean"){resultado="error"}else if(pago.data.pendiente){resultado="pago_pendiente"}else if(em||!m||m.estado!=="vigente"||m.numero_matricula!==c.numero_matricula||m.fecha_vencimiento!==c.fecha_vencimiento||m.fecha_vencimiento<hoy||(m.fecha_ultima_acreditacion||m.fecha_emision)!==c.fecha_emision||(m.categoria_tecnica||"base")!==c.categoria_tecnica){resultado="desactualizado"}
+   if(pago.error||typeof pago.data?.pendiente!=="boolean"){resultado="error"}else if(pago.data.pendiente){resultado="pago_pendiente"}else if(habilitacion.error||habilitacion.data!==true){resultado="desactualizado"}else if(em||!m||m.estado!=="vigente"||m.numero_matricula!==c.numero_matricula||m.fecha_vencimiento!==c.fecha_vencimiento||m.fecha_vencimiento<hoy||(m.fecha_ultima_acreditacion||m.fecha_emision)!==c.fecha_emision||(m.categoria_tecnica||"base")!==c.categoria_tecnica){resultado="desactualizado"}
    else{
     const codigo="RPDF-"+randomBytes(8).toString("hex").toUpperCase(),ahora=new Date().toISOString()
     const nombre=m.apellido_nombre||c.apellido_nombre,especialidad=m.especialidad||c.especialidad
