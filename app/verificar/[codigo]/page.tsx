@@ -138,7 +138,7 @@ function textoEstado(
 ) {
   switch (estado) {
     case "provisoria":
-      return "REGISTRO PROVISORIO — SIN VALIDEZ"
+      return "MATRÍCULA NO VÁLIDA"
     case "vigente":
       return "MATRÍCULA VIGENTE"
 
@@ -161,7 +161,7 @@ function descripcionEstado(
 ) {
   switch (estado) {
     case "provisoria":
-      return "El número está reservado y el QR permite verificar la solicitud. No acredita una matrícula vigente. La vigencia comenzará al acreditarse el pago."
+      return "Registro provisorio. Acreditación pendiente."
     case "vigente":
       return "La matrícula se encuentra registrada y vigente dentro del sistema RENACLI."
 
@@ -184,7 +184,7 @@ function estiloEstado(
 ) {
   switch (estado) {
     case "provisoria":
-      return {contenedor:"border-amber-200 bg-amber-50 text-amber-900",punto:"bg-amber-500",texto:"PROVISORIA · SIN VALIDEZ"}
+      return {contenedor:"border-red-200 bg-red-50 text-red-800",punto:"bg-red-600",texto:"SIN VALIDEZ · ACREDITACIÓN PENDIENTE"}
     case "vigente":
       return {
         contenedor:
@@ -327,6 +327,7 @@ export default async function VerificarCodigoPage({
 
   const fotoUrlFirmada =
     autorizaPublicacion &&
+    credencial.estado_matriculado !== "provisoria" &&
     credencial.foto_url
       ? await crearUrlFirmadaFoto(
           credencial.foto_url,
@@ -490,7 +491,9 @@ export default async function VerificarCodigoPage({
               ) : null}
             </div>
 
-            {autorizaPublicacion ? (
+            {estado==="provisoria" ? (
+              <div className="border-t border-red-200 bg-red-50 p-6 text-center sm:p-8"><div className="mx-auto flex min-h-[160px] w-full max-w-[280px] flex-col items-center justify-center gap-2 rounded-xl border-2 border-red-600 bg-white p-4 text-red-800"><span aria-hidden="true" className="text-3xl font-bold">!</span><strong className="text-xl font-extrabold">SIN VALIDEZ</strong><span className="text-sm font-bold uppercase">Acreditación pendiente</span></div></div>
+            ) : autorizaPublicacion ? (
               <div className="grid gap-6 border-t border-border p-6 sm:grid-cols-[180px_1fr] sm:p-8">
                 <div>
                   <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
