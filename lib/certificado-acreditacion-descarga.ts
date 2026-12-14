@@ -17,6 +17,9 @@ export async function certificadoParaDescargar(id:string,matriculadoId?:number){
   const pago=await db.rpc("renacli_estado_pago_acceso",{p_id:c.matriculado_id})
   if(pago.error||typeof pago.data?.pendiente!=="boolean")throw Error("No se pudo verificar el pago.")
   if(pago.data.pendiente)return {estado:"pago_pendiente" as const}
+  const habilitacion=await db.rpc("renacli_documentos_habilitados",{p_id:c.matriculado_id})
+  if(habilitacion.error||typeof habilitacion.data!=="boolean")throw Error("No se pudo verificar la asignación.")
+  if(!habilitacion.data)return {estado:"no_disponible" as const}
   const firma=await obtenerFirmaInstitucional()
   if(c.pdf_actual_base64&&c.pdf_diseno_version>=VERSION_DISENO_CERTIFICADO&&c.pdf_firma_revision===firma.revision)return {estado:"ok" as const,codigo:c.codigo_documento,pdf:Buffer.from(c.pdf_actual_base64,"base64")}
   const emitido=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Argentina/Buenos_Aires",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(c.aprobado_en))
