@@ -419,7 +419,7 @@ export async function GET(
       urlVerificacionDocumento,
       {
         width: 500,
-        margin: 1,
+        margin: 4,
         errorCorrectionLevel: "M",
         type: "png",
       },
@@ -496,6 +496,17 @@ export async function GET(
       borderWidth: 0.75,
     })
 
+    // Mismo logo oficial configurado en /api/identidad/logo.
+    const identidad = supabase.storage.from("fotos-matriculados")
+    const {data: archivosLogo} = await identidad.list("identidad-visual", {limit:100, sortBy:{column:"name",order:"desc"}})
+    const archivoLogo = archivosLogo?.find(a=>a.name.startsWith("logo-") && a.name.endsWith(".png") && a.name!=="logo-actual.png")
+    const {data: logoBlob,error: logoError} = await identidad.download(archivoLogo ? "identidad-visual/"+archivoLogo.name : "identidad-visual/logo-actual.png")
+    if(logoError || !logoBlob) return NextResponse.json({error:"No se pudo recuperar el logo institucional oficial. Revisá la configuración de identidad."},{status:503})
+    const logoOficial = await pdf.embedPng(await logoBlob.arrayBuffer())
+    const logoEscala = Math.min(115/logoOficial.width, 23/logoOficial.height)
+    const logoW = logoOficial.width*logoEscala
+    const logoH = logoOficial.height*logoEscala
+
     const altoHeader = 27
 
     page.drawRectangle({
@@ -506,24 +517,7 @@ export async function GET(
       color: azul,
     })
 
-    page.drawText("RENACLI", {
-      x: 8,
-      y: altoPagina - 15.5,
-      size: 13,
-      font: fontBold,
-      color: blanco,
-    })
-
-    page.drawText(
-      "Registro Nacional de Climatización y Refrigeración",
-      {
-        x: 8,
-        y: altoPagina - 23,
-        size: 4.6,
-        font: fontRegular,
-        color: blanco,
-      },
-    )
+    page.drawImage(logoOficial,{x:8,y:altoPagina-altoHeader+(altoHeader-logoH)/2,width:logoW,height:logoH})
 
     page.drawText("CREDENCIAL", {
       x: anchoPagina - 43,
@@ -871,6 +865,39 @@ export async function GET(
         color: gris,
       },
     )
+
+    // Segunda cara CR80. Se registra junto con el frente y utiliza
+    // el mismo código de documento verificable (no se emite otro PDF).
+    const dorso = pdf.addPage([anchoPagina, altoPagina])
+    const institucional = rgb(0.07, 0.12, 0.31)
+    const cian = rgb(0.30, 0.74, 0.95)
+    dorso.drawRectangle({x:0,y:0,width:anchoPagina,height:altoPagina,color:institucional})
+    dorso.drawRectangle({x:0,y:0,width:anchoPagina,height:20,color:rgb(0.04,0.08,0.21)})
+    dorso.drawImage(logoOficial,{x:9,y:altoPagina-7-logoH,width:logoW,height:logoH})
+    dorso.drawText("VERIFICACIÓN",{x:anchoPagina-67,y:altoPagina-18,size:6.4,font:fontBold,color:blanco})
+    dorso.drawLine({start:{x:9,y:altoPagina-33},end:{x:anchoPagina-9,y:altoPagina-33},thickness:0.8,color:cian})
+    dorso.drawText("CREDENCIAL PERSONAL",{x:10,y:altoPagina-48,size:7.6,font:fontBold,color:cian})
+    const leyenda = [
+      "Esta credencial es personal e intransferible.",
+      "La validez y el estado actualizado deben",
+      "comprobarse mediante el código QR.",
+      "",
+      "La matrícula acredita el registro en RENACLI.",
+      "No sustituye habilitaciones exigidas",
+      "por la normativa aplicable.",
+    ]
+    leyenda.forEach((linea,i)=>{if(linea)dorso.drawText(linea,{x:10,y:altoPagina-59-i*8,size:5.9,font:fontRegular,color:blanco})})
+    dorso.drawText(matriculado.numero_matricula,{x:10,y:30,size:10,font:fontBold,color:blanco})
+    const qrDorso = 72
+    const qrDorsoX = anchoPagina-qrDorso-9
+    dorso.drawRectangle({x:qrDorsoX-2,y:39,width:qrDorso+4,height:qrDorso+4,color:blanco})
+    dorso.drawImage(qrImage,{x:qrDorsoX,y:41,width:qrDorso,height:qrDorso})
+    const escanear = "ESCANEÁ PARA VERIFICAR"
+    dorso.drawText(escanear,{x:qrDorsoX+(qrDorso-fontBold.widthOfTextAtSize(escanear,5.1))/2,y:31,size:5.1,font:fontBold,color:blanco})
+    const sitio = "www.renacli.com.ar"
+    dorso.drawText(sitio,{x:10,y:7,size:7.5,font:fontBold,color:blanco})
+    const selloDorso = codigoDocumento
+    dorso.drawText(selloDorso,{x:anchoPagina-9-fontRegular.widthOfTextAtSize(selloDorso,5.0),y:8,size:5.0,font:fontRegular,color:blanco})
 
     const pdfBytes = await pdf.save()
     if(automatico){

@@ -3,6 +3,7 @@ import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { createClient } from "@supabase/supabase-js"
 import FotoMatriculado from "../../components/foto-matriculado"
+import { BotonPdfCarnet } from "../../components/boton-pdf-carnet"
 import ClaveAppTecnico from "../../components/clave-app-tecnico"
 import EspecialidadesMatricula from "../../components/especialidades-matricula"
 
@@ -1980,6 +1981,14 @@ export default async function AdministradorPage({
         : null
   }
 
+  const documentosEdicion = matriculadoEditar?.numero_matricula
+    ? await Promise.all([
+        supabaseConfig.rpc("renacli_documentos_habilitados", {p_id: matriculadoEditar.id}),
+        supabaseConfig.from("documentos_pdf_renacli").select("codigo_documento").eq("matriculado_id", matriculadoEditar.id).eq("activo", true).order("generado_en", {ascending:false}).limit(1).maybeSingle(),
+      ])
+    : null
+  const documentosEdicionHabilitados = documentosEdicion?.[0].data === true && !documentosEdicion[0].error && !documentosEdicion[1].error
+
   const renovarId =
     Number(parametros.renovar ?? 0)
 
@@ -2778,17 +2787,28 @@ export default async function AdministradorPage({
           <div
             style={tarjeta}
           >
-            <h3>
-              Editar matriculado
-            </h3>
-
-            <p>
-              Matrícula:{" "}
-              <strong>
-                {matriculadoEditar.numero_matricula ||
-                  "Sin matrícula"}
-              </strong>
-            </p>
+            <div className="mb-6 flex flex-wrap items-start gap-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
+              {matriculadoEditar.foto_url_visualizacion ? (
+                <img src={matriculadoEditar.foto_url_visualizacion} alt="Foto del técnico" className="h-36 w-28 rounded-lg border border-slate-300 object-cover" />
+              ) : (
+                <div className="flex h-36 w-28 items-center justify-center rounded-lg border border-dashed border-slate-400 bg-white p-2 text-center text-sm text-slate-600">Sin foto</div>
+              )}
+              <div className="min-w-0 flex-1">
+                <h3 className="text-xl font-bold text-blue-950">Editar matriculado</h3>
+                <p className="mt-1 text-lg font-semibold">{matriculadoEditar.apellido_nombre || "Sin nombre"}</p>
+                <p className="mt-1">Matrícula: <strong>{matriculadoEditar.numero_matricula || "Sin matrícula"}</strong> · {matriculadoEditar.registro_provisorio ? "Provisoria" : (matriculadoEditar.estado || "Sin estado")}</p>
+                <div className="mt-4 rounded-lg border border-blue-200 bg-white p-3">
+                  <h4 className="mb-1 font-bold text-blue-950">Credencial y documentos</h4>
+                  <p className="mb-3 text-sm text-slate-600">Guardá los cambios antes de emitir. Los PDF nuevos incluyen frente y dorso para tarjeta PVC (85,6 × 54 mm). Imprimir a tamaño real, sin ajustar a la página.</p>
+                  {documentosEdicionHabilitados && matriculadoEditar.numero_matricula ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a href={"/administrador/carnet/"+matriculadoEditar.id} className="rounded-lg border border-blue-950 bg-white px-4 py-2 text-sm font-bold text-blue-950 hover:bg-blue-50">Vista de credencial</a>
+                      <BotonPdfCarnet matriculadoId={matriculadoEditar.id} numeroMatricula={matriculadoEditar.numero_matricula} codigoPdfVigente={documentosEdicion?.[1].data?.codigo_documento || null}/>
+                    </div>
+                  ) : <p className="text-sm font-semibold text-amber-900">{documentosEdicion?.some(r=>r.error) ? "No se pudo comprobar la habilitación. Actualizá la ficha." : "Documentos disponibles únicamente con matrícula definitiva, vigente y acreditada."}</p>}
+                </div>
+              </div>
+            </div>
 
             <form
               action={
@@ -2958,39 +2978,6 @@ export default async function AdministradorPage({
                 marginTop: "24px",
               }}
             >
-              {matriculadoEditar.foto_url_visualizacion && (
-                <div
-                  style={{
-                    marginBottom: "18px",
-                  }}
-                >
-                  <p
-                    style={{
-                      margin: "0 0 10px",
-                      fontWeight: "bold",
-                    }}
-                  >
-                    Foto actual
-                  </p>
-
-                  <img
-                    src={matriculadoEditar.foto_url_visualizacion}
-                    alt={`Foto de ${
-                      matriculadoEditar.apellido_nombre ||
-                      "matriculado"
-                    }`}
-                    style={{
-                      width: "150px",
-                      height: "180px",
-                      objectFit: "cover",
-                      borderRadius: "12px",
-                      border:
-                        "1px solid #cbd5e1",
-                    }}
-                  />
-                </div>
-              )}
-
               <FotoMatriculado
                 matriculadoId={
                   matriculadoEditar.id
