@@ -6,6 +6,7 @@ import { descargarFotoPrivada } from "@/lib/fotos"
 import {
   PDFDocument,
   PDFFont,
+  PDFPage,
   StandardFonts,
   rgb,
   pushGraphicsState,
@@ -415,15 +416,7 @@ export async function GET(
     const urlVerificacionDocumento =
       `${baseUrl}/verificar-documento/${encodeURIComponent(codigoDocumento)}`
 
-    const qrBuffer = await QRCode.toBuffer(
-      urlVerificacionDocumento,
-      {
-        width: 500,
-        margin: 4,
-        errorCorrectionLevel: "M",
-        type: "png",
-      },
-    )
+    const urlValoracion = `${baseUrl}/matriculado/${encodeURIComponent(matriculado.numero_matricula)}#calificacion`
 
     const pdf = await PDFDocument.create()
 
@@ -439,10 +432,10 @@ export async function GET(
     pdf.setCreator("RENACLI")
     pdf.setProducer("RENACLI")
 
-    // Tamaño estándar tipo tarjeta/cédula: 85,6 mm x 54 mm.
+    // Formato CR80 / ID-1: 85,60 mm x 53,98 mm.
     const MM = 72 / 25.4
     const anchoPagina = 85.6 * MM
-    const altoPagina = 54 * MM
+    const altoPagina = 53.98 * MM
 
     const page = pdf.addPage([anchoPagina, altoPagina])
 
@@ -479,23 +472,6 @@ export async function GET(
     const verde = rgb(0.07, 0.42, 0.24)
     const rojo = rgb(0.72, 0.12, 0.12)
 
-    page.drawRectangle({
-      x: 0,
-      y: 0,
-      width: anchoPagina,
-      height: altoPagina,
-      color: blanco,
-    })
-
-    page.drawRectangle({
-      x: 1.5,
-      y: 1.5,
-      width: anchoPagina - 3,
-      height: altoPagina - 3,
-      borderColor: rgb(0.76, 0.79, 0.84),
-      borderWidth: 0.75,
-    })
-
     // Mismo logo oficial configurado en /api/identidad/logo.
     const identidad = supabase.storage.from("fotos-matriculados")
     const {data: archivosLogo} = await identidad.list("identidad-visual", {limit:100, sortBy:{column:"name",order:"desc"}})
@@ -503,54 +479,56 @@ export async function GET(
     const {data: logoBlob,error: logoError} = await identidad.download(archivoLogo ? "identidad-visual/"+archivoLogo.name : "identidad-visual/logo-actual.png")
     if(logoError || !logoBlob) return NextResponse.json({error:"No se pudo recuperar el logo institucional oficial. Revisá la configuración de identidad."},{status:503})
     const logoOficial = await pdf.embedPng(await logoBlob.arrayBuffer())
-    const logoEscala = Math.min(115/logoOficial.width, 23/logoOficial.height)
-    const logoW = logoOficial.width*logoEscala
-    const logoH = logoOficial.height*logoEscala
 
-    const altoHeader = 27
+    const institucional = azulBase
+    const cian = rgb(0.02,0.64,0.89)
+    const celeste = rgb(0.52,0.82,0.96)
+    const cuerpo = rgb(0.95,0.98,1)
+    const W = anchoPagina
+    const H = altoPagina
+    const encabezado = 42
+    const pie = 22
 
-    page.drawRectangle({
-      x: 0,
-      y: altoPagina - altoHeader,
-      width: anchoPagina,
-      height: altoHeader,
-      color: azul,
-    })
-
-    page.drawImage(logoOficial,{x:8,y:altoPagina-altoHeader+(altoHeader-logoH)/2,width:logoW,height:logoH})
-
-    page.drawText("CREDENCIAL", {
-      x: anchoPagina - 43,
-      y: altoPagina - 15.2,
-      size: 5.5,
-      font: fontBold,
-      color: blanco,
-    })
-
-    // Zonas fijas: FOTO izquierda, DATOS centro, QR derecha.
-    const fotoX = 8
-    const fotoY = 47
-    const fotoW = 36
-    const fotoH = 44
-
-    const datosX = 58
-    const datosW = 111
-
-    const qrX = anchoPagina - 61
-    const qrY = 48
-    const qrW = 53
-    const qrH = 53
-
-    page.drawRectangle({
-      x: fotoX,
-      y: fotoY,
-      width: fotoW,
-      height: fotoH,
-      color: grisClaro,
-      borderColor: rgb(0.78, 0.81, 0.86),
-      borderWidth: 0.7,
-    })
-
+    function texto(p: PDFPage, value: string, x: number, y: number, size: number, width: number, bold = true, color = institucional){
+      const font = bold ? fontBold : fontRegular
+      p.drawText(recortarTextoPorAncho(value,font,size,width),{x,y,size,font,color})
+    }
+    function centrado(p:PDFPage,value:string,x:number,y:number,width:number,size:number,color=blanco){
+      const str=recortarTextoPorAncho(value,fontBold,size,width-2)
+      p.drawText(str,{x:x+(width-fontBold.widthOfTextAtSize(str,size))/2,y,size,font:fontBold,color})
+    }
+    function baseTarjeta(p: PDFPage, colorPie = institucional){
+      p.drawRectangle({x:0,y:0,width:W,height:H,color:cuerpo})
+      p.drawRectangle({x:0,y:H-encabezado,width:W,height:encabezado,color:institucional})
+      // Franjas celestes institucionales y una bandera argentina discreta.
+      p.drawRectangle({x:0,y:H-encabezado-1.6,width:W,height:1.6,color:cian})
+      p.drawRectangle({x:0,y:0,width:W,height:pie,color:colorPie})
+      p.drawRectangle({x:0,y:pie,width:W,height:1.4,color:cian})
+      const escala=Math.min(159/logoOficial.width,37/logoOficial.height)
+      const lw=logoOficial.width*escala,lh=logoOficial.height*escala
+      p.drawImage(logoOficial,{x:7,y:H-encabezado+(encabezado-lh)/2,width:lw,height:lh})
+      const fx=W-53,fy=H-34,fw=43,fh=25
+      p.drawRectangle({x:fx,y:fy,width:fw,height:fh,color:celeste})
+      p.drawRectangle({x:fx,y:fy+fh/3,width:fw,height:fh/3,color:blanco})
+      p.drawCircle({x:fx+fw/2,y:fy+fh/2,size:2.6,color:rgb(0.95,0.64,0.08)})
+      for(let i=0;i<12;i++){const a=i*Math.PI/6;p.drawLine({start:{x:fx+fw/2+Math.cos(a)*3.1,y:fy+fh/2+Math.sin(a)*3.1},end:{x:fx+fw/2+Math.cos(a)*4.2,y:fy+fh/2+Math.sin(a)*4.2},thickness:0.4,color:rgb(0.95,0.64,0.08)})}
+    }
+    async function qrMarcado(p:PDFPage,url:string,letra:string,x:number,y:number,ancho:number){
+      const qr=QRCode.create(url,{errorCorrectionLevel:"H"})
+      const imagen=await pdf.embedPng(await QRCode.toBuffer(url,{width:900,margin:4,errorCorrectionLevel:"H",type:"png"}))
+      p.drawRectangle({x:x-1,y:y-1,width:ancho+2,height:ancho+2,color:blanco,borderWidth:0.55,borderColor:celeste})
+      p.drawImage(imagen,{x,y,width:ancho,height:ancho})
+      // Marca central pequeña. Conserva los patrones de localización y zona de silencio.
+      const modulo=ancho/(qr.modules.size+8)
+      const lado=5*modulo,centroX=x+ancho/2,centroY=y+ancho/2
+      p.drawRectangle({x:centroX-lado/2,y:centroY-lado/2,width:lado,height:lado,color:blanco})
+      p.drawRectangle({x:centroX-lado*.4,y:centroY-lado*.4,width:lado*.8,height:lado*.8,color:institucional})
+      const fs=lado*.64
+      p.drawText(letra,{x:centroX-fontBold.widthOfTextAtSize(letra,fs)/2,y:centroY-fs*.36,size:fs,font:fontBold,color:blanco})
+    }
+    baseTarjeta(page)
+    const fotoX=7,fotoY=31,fotoW=53,fotoH=74
+    page.drawRectangle({x:fotoX,y:fotoY,width:fotoW,height:fotoH,color:grisClaro,borderColor:celeste,borderWidth:0.8})
     let fotoInsertada = false
 
     if (matriculado.foto_url) {
@@ -632,272 +610,60 @@ export async function GET(
     }
 
     if (!fotoInsertada) {
-      page.drawText("FOTO", {
-        x: fotoX + 10.5,
-        y: fotoY + 20,
+      page.drawText("SIN FOTO", {
+        x: fotoX + 8,
+        y: fotoY + fotoH/2,
         size: 6,
         font: fontBold,
         color: gris,
       })
     }
 
-    page.drawText(nombreCategoria, {
-      x: datosX,
-      y: 112,
-      size: 5.2,
-      font: fontBold,
-      color: azul,
-    })
 
-    const nombreLineas = envolverTextoPorAncho(
-      matriculado.apellido_nombre || "Sin nombre",
-      fontBold,
-      9.4,
-      datosW,
-      2,
-    )
+    const dx=65,dw=106
+    const nombre=String(matriculado.apellido_nombre||"Sin nombre").toUpperCase()
+    const nombreLineas=envolverTextoPorAncho(nombre,fontBold,10,dw,2)
+    nombreLineas.forEach((linea,i)=>texto(page,linea,dx,99-i*11,10,dw))
+    page.drawRectangle({x:dx,y:68,width:dw,height:12,color:azul})
+    centrado(page,"MATRÍCULA: "+matriculado.numero_matricula,dx,71.1,dw,8)
+    texto(page,"CATEGORÍA:",dx,59,5.5,dw)
+    page.drawRectangle({x:dx,y:45,width:dw,height:11,color:categoriaTecnica==="base"?cian:azul})
+    centrado(page,nombreCategoria,dx,48,dw,7.3)
+    const especialidadLineas=envolverTextoPorAncho("ESP. "+(matriculado.especialidad||"Climatización y refrigeración"),fontBold,5.8,dw,2)
+    especialidadLineas.forEach((linea,i)=>texto(page,linea,dx,36-i*7,5.8,dw))
+    const qrX=W-67,qrY=44,qrW=60
+    await qrMarcado(page,urlVerificacionDocumento,"M",qrX,qrY,qrW)
+    page.drawRectangle({x:qrX,y:27,width:qrW,height:15,color:institucional})
+    centrado(page,"VERIFICAR",qrX,35,qrW,6.4)
+    centrado(page,"MATRÍCULA",qrX,28.7,qrW,6.4)
+    const estadoTexto=estadoEfectivo.toUpperCase().replace(/_/g," ")
+    page.drawRectangle({x:6,y:5,width:55,height:13,color:estadoTexto==="VIGENTE"?verde:rojo})
+    centrado(page,estadoTexto,6,8.5,55,7.7)
+    texto(page,"Inscripto: "+formatearFecha(matriculado.fecha_emision),65,8.5,6.5,89,true,blanco)
+    texto(page,"Vence: "+formatearFecha(matriculado.fecha_vencimiento),156,8.5,6.5,80,true,blanco)
 
-    let nombreY = 100
-
-    for (const linea of nombreLineas) {
-      page.drawText(linea, {
-        x: datosX,
-        y: nombreY,
-        size: 9.4,
-        font: fontBold,
-        color: negro,
-      })
-      nombreY -= 10
-    }
-
-    const yMatricula = nombreLineas.length > 1 ? 73 : 80
-
-    page.drawText("MATRÍCULA", {
-      x: datosX,
-      y: yMatricula,
-      size: 4.8,
-      font: fontBold,
-      color: gris,
-    })
-
-    page.drawText(matriculado.numero_matricula, {
-      x: datosX,
-      y: yMatricula - 9,
-      size: 8.3,
-      font: fontBold,
-      color: azul,
-    })
-
-    page.drawText("MATRÍCULA RENACLI", {
-      x: datosX,
-      y: yMatricula - 18,
-      size: 4.8,
-      font: fontBold,
-      color: azul,
-    })
-
-    const estadoTexto = estadoEfectivo.toUpperCase()
-
-    const estadoColor =
-      estadoTexto === "VIGENTE"
-        ? verde
-        : estadoTexto === "SUSPENDIDA" ||
-          estadoTexto === "SUSPENDIDO" ||
-          estadoTexto === "VENCIDA" ||
-          estadoTexto === "VENCIDO" ||
-          estadoTexto === "BAJA" ||
-          estadoTexto === "BAJA_DEFINITIVA"
-        ? rojo
-        : negro
-
-    page.drawText("ESTADO", {
-      x: datosX + 60,
-      y: yMatricula,
-      size: 4.8,
-      font: fontBold,
-      color: gris,
-    })
-
-    page.drawText(
-      recortarTextoPorAncho(
-        estadoTexto.replace(/_/g, " "),
-        fontBold,
-        6.8,
-        47,
-      ),
-      {
-        x: datosX + 60,
-        y: yMatricula - 8.5,
-        size: 6.8,
-        font: fontBold,
-        color: estadoColor,
-      },
-    )
-
-    const especialidad =
-      matriculado.especialidad || "No informada"
-
-    page.drawText("ESPECIALIDAD", {
-      x: datosX,
-      y: 45,
-      size: 4.8,
-      font: fontBold,
-      color: gris,
-    })
-
-    const especialidadLineas = envolverTextoPorAncho(
-      especialidad,
-      fontRegular,
-      5.5,
-      datosW,
-      2,
-    )
-
-    let especialidadY = 37
-
-    for (const linea of especialidadLineas) {
-      page.drawText(linea, {
-        x: datosX,
-        y: especialidadY,
-        size: 5.5,
-        font: fontRegular,
-        color: negro,
-      })
-      especialidadY -= 6.5
-    }
-
-    page.drawText("EMISIÓN", {
-      x: datosX,
-      y: 25,
-      size: 4.8,
-      font: fontBold,
-      color: gris,
-    })
-
-    page.drawText(
-      formatearFecha(fechaEmisionCredencial),
-      {
-        x: datosX,
-        y: 16,
-        size: 6.3,
-        font: fontBold,
-        color: negro,
-      },
-    )
-
-    page.drawText("VENCE", {
-      x: datosX + 60,
-      y: 25,
-      size: 4.8,
-      font: fontBold,
-      color: gris,
-    })
-
-    page.drawText(
-      formatearFecha(matriculado.fecha_vencimiento),
-      {
-        x: datosX + 60,
-        y: 16,
-        size: 6.3,
-        font: fontBold,
-        color: negro,
-      },
-    )
-
-    const qrImage = await pdf.embedPng(qrBuffer)
-
-    page.drawRectangle({
-      x: qrX - 2,
-      y: qrY - 2,
-      width: qrW + 4,
-      height: qrH + 4,
-      color: blanco,
-      borderColor: rgb(0.78, 0.81, 0.86),
-      borderWidth: 0.7,
-    })
-
-    page.drawImage(qrImage, {
-      x: qrX,
-      y: qrY,
-      width: qrW,
-      height: qrH,
-    })
-
-    page.drawText("VERIFICAR", {
-      x: qrX + 10,
-      y: qrY - 9,
-      size: 5.2,
-      font: fontBold,
-      color: azul,
-    })
-
-    page.drawRectangle({
-      x: 6,
-      y: 4,
-      width: anchoPagina - 12,
-      height: 8,
-      color: grisClaro,
-    })
-
-    page.drawText(
-      `SELLO RENACLI · ${codigoDocumento}`,
-      {
-        x: 8,
-        y: 6.3,
-        size: 4.2,
-        font: fontBold,
-        color: azul,
-      },
-    )
-
-    page.drawText(
-      recortarTextoPorAncho(
-        `Generado ${generadoEn}`,
-        fontRegular,
-        3.8,
-        78,
-      ),
-      {
-        x: anchoPagina - 84,
-        y: 6.4,
-        size: 3.8,
-        font: fontRegular,
-        color: gris,
-      },
-    )
-
-    // Segunda cara CR80. Se registra junto con el frente y utiliza
-    // el mismo código de documento verificable (no se emite otro PDF).
-    const dorso = pdf.addPage([anchoPagina, altoPagina])
-    const institucional = rgb(0.07, 0.12, 0.31)
-    const cian = rgb(0.30, 0.74, 0.95)
-    dorso.drawRectangle({x:0,y:0,width:anchoPagina,height:altoPagina,color:institucional})
-    dorso.drawRectangle({x:0,y:0,width:anchoPagina,height:20,color:rgb(0.04,0.08,0.21)})
-    dorso.drawImage(logoOficial,{x:9,y:altoPagina-7-logoH,width:logoW,height:logoH})
-    dorso.drawText("VERIFICACIÓN",{x:anchoPagina-67,y:altoPagina-18,size:6.4,font:fontBold,color:blanco})
-    dorso.drawLine({start:{x:9,y:altoPagina-33},end:{x:anchoPagina-9,y:altoPagina-33},thickness:0.8,color:cian})
-    dorso.drawText("CREDENCIAL PERSONAL",{x:10,y:altoPagina-48,size:7.6,font:fontBold,color:cian})
-    const leyenda = [
-      "Esta credencial es personal e intransferible.",
-      "La validez y el estado actualizado deben",
-      "comprobarse mediante el código QR.",
-      "",
-      "La matrícula acredita el registro en RENACLI.",
-      "No sustituye habilitaciones exigidas",
-      "por la normativa aplicable.",
+    const dorso=pdf.addPage([W,H])
+    baseTarjeta(dorso)
+    const lineas=[
+      ["Esta credencial es personal","e intransferible."],
+      ["Acredita la inscripción del titular","en el registro RENACLI."],
+      ["Tu opinión contribuye a mejorar","la calidad del servicio técnico."],
     ]
-    leyenda.forEach((linea,i)=>{if(linea)dorso.drawText(linea,{x:10,y:altoPagina-59-i*8,size:5.9,font:fontRegular,color:blanco})})
-    dorso.drawText(matriculado.numero_matricula,{x:10,y:30,size:10,font:fontBold,color:blanco})
-    const qrDorso = 72
-    const qrDorsoX = anchoPagina-qrDorso-9
-    dorso.drawRectangle({x:qrDorsoX-2,y:39,width:qrDorso+4,height:qrDorso+4,color:blanco})
-    dorso.drawImage(qrImage,{x:qrDorsoX,y:41,width:qrDorso,height:qrDorso})
-    const escanear = "ESCANEÁ PARA VERIFICAR"
-    dorso.drawText(escanear,{x:qrDorsoX+(qrDorso-fontBold.widthOfTextAtSize(escanear,5.1))/2,y:31,size:5.1,font:fontBold,color:blanco})
-    const sitio = "www.renacli.com.ar"
-    dorso.drawText(sitio,{x:10,y:7,size:7.5,font:fontBold,color:blanco})
-    const selloDorso = codigoDocumento
-    dorso.drawText(selloDorso,{x:anchoPagina-9-fontRegular.widthOfTextAtSize(selloDorso,5.0),y:8,size:5.0,font:fontRegular,color:blanco})
+    lineas.forEach((grupo,i)=>{
+      const y=96-i*22
+      dorso.drawCircle({x:11,y:y-1,size:3.2,color:institucional})
+      dorso.drawLine({start:{x:9.5,y:y-1},end:{x:10.6,y:y-2.1},thickness:.7,color:blanco})
+      dorso.drawLine({start:{x:10.6,y:y-2.1},end:{x:13,y:y+1},thickness:.7,color:blanco})
+      grupo.forEach((linea,j)=>texto(dorso,linea,18,y-j*8,7.6,146,i===2))
+    })
+    texto(dorso,"No sustituye habilitaciones exigidas por ley.",9,25.5,5.2,158,false,gris)
+    dorso.drawLine({start:{x:169,y:29},end:{x:169,y:104},thickness:.6,color:celeste})
+    await qrMarcado(dorso,urlValoracion,"R",qrX,qrY,qrW)
+    dorso.drawRectangle({x:qrX,y:27,width:qrW,height:15,color:institucional})
+    centrado(dorso,"VALORÁ",qrX,35,qrW,6.4)
+    centrado(dorso,"A ESTE TÉCNICO",qrX,28.7,qrW,6.0)
+    centrado(dorso,"www.renacli.com.ar",0,11,W,9.2)
+    centrado(dorso,matriculado.numero_matricula+"  |  "+codigoDocumento,0,3.5,W,4.9,celeste)
 
     const pdfBytes = await pdf.save()
     if(automatico){
