@@ -3,6 +3,7 @@ import { cookies } from "next/headers"
 import { createClient } from "@supabase/supabase-js"
 import QRCode from "qrcode"
 import sharp from "sharp"
+import fontkit from "@pdf-lib/fontkit"
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { descargarFotoPrivada } from "@/lib/fotos"
@@ -506,6 +507,34 @@ export async function GET(
     // Vista vectorial: reproduce las mismas operaciones de dibujo del PDF,
     // sin depender del visor PDF del navegador ni de sus barras de desplazamiento.
     const svgCaras: string[][]=[[],[]]
+    // No depender de Arial/Helvetica instaladas en el servidor. Arimo es
+    // una fuente libre compatible métricamente; los contornos se convierten
+    // a paths antes de rasterizar, incluyendo los caracteres acentuados.
+    // Usar las mismas posiciones y anchuras que las fuentes PDF.
+    const fuenteArimo=capturarSvg?fontkit.create(await readFile(join(process.cwd(),"lib/credencial-assets/arimo.ttf"))):null
+    const contornosRegular=fuenteArimo?(fuenteArimo as any).getVariation({wght:400}):null
+    const contornosBold=fuenteArimo?(fuenteArimo as any).getVariation({wght:700}):null
+    function textoComoTrazados(valor:string,z:any){
+      const negrita=z.font===fontBold
+      const f=negrita?contornosBold:contornosRegular
+      if(!f)throw new Error("Fuente de impresión no disponible")
+      const run=f.layout(valor)
+      if(run.glyphs.some((g:any)=>g.id===0))throw new Error("Carácter de impresión no disponible")
+      const avance=run.positions.reduce((a:number,pos:any)=>a+pos.xAdvance,0)
+      const anchoPdf=(negrita?fontBold:fontRegular).widthOfTextAtSize(valor,z.size)
+      const sy=z.size/f.unitsPerEm
+      const sx=avance>0?anchoPdf/avance:sy
+      let x=0,y=0
+      const paths:string[]=[]
+      for(let i=0;i<run.glyphs.length;i++){
+        const glyph=run.glyphs[i],pos=run.positions[i]
+        const d=glyph.path.toSVG()
+        if(d)paths.push('<path d="'+xml(d)+'" transform="translate('+(x+pos.xOffset)+' '+(y+pos.yOffset)+')"/>')
+        x+=pos.xAdvance
+        y+=pos.yAdvance
+      }
+      return '<g fill="'+colorSvg(z.color)+'" transform="translate('+z.x+' '+(H-z.y)+') scale('+sx+' '+(-sy)+')">'+paths.join("")+'</g>'
+    }
     function xml(v:unknown){return String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;")}
     function colorSvg(c?:{red:number;green:number;blue:number}){
       return c ? "rgb("+[c.red,c.green,c.blue].map(n=>Math.round(n*255)).join(",")+")" : "none"
@@ -530,7 +559,7 @@ export async function GET(
               out.push('<line x1="'+o.start.x+'" y1="'+(H-o.start.y)+'" x2="'+o.end.x+'" y2="'+(H-o.end.y)+'" stroke="'+colorSvg(o.color)+'" stroke-width="'+(o.thickness??1)+'"/>')
             }else if(key==="drawText"){
               const z=args[1]??{}
-              out.push('<text x="'+z.x+'" y="'+(H-z.y)+'" font-family="Arial,Helvetica,sans-serif" font-weight="'+(z.font===fontBold?"700":"400")+'" font-size="'+z.size+'" fill="'+colorSvg(z.color)+'">'+xml(args[0])+'</text>')
+              out.push(textoComoTrazados(String(args[0]),z))
             }else if(key==="drawImage"){
               const recurso=recursosVista.get(args[0])
               const z=args[1]??{}
@@ -691,7 +720,9 @@ export async function GET(
     const imagenesImpresion:{cara:string;formato:"jpg"|"png";bytes:Buffer}[]=[]
     if(exportarImagenes){
       for(const [indice,cara] of ["frente","dorso"].entries()){
-        const baseImagen=sharp(Buffer.from(svgCara(indice))).resize(1011,638,{fit:"fill"}).flatten({background:"#ffffff"}).toColourspace("srgb")
+        const svg=svgCara(indice)
+        if(/<text\b/.test(svg)||!svg.includes("<path"))throw new Error("La imagen no contiene contornos de texto.")
+        const baseImagen=sharp(Buffer.from(svg)).resize(1011,638,{fit:"fill"}).flatten({background:"#ffffff"}).toColourspace("srgb")
         const [jpg,png]=await Promise.all([
           baseImagen.clone().jpeg({quality:100,chromaSubsampling:"4:4:4"}).withMetadata({density:300}).toBuffer(),
           baseImagen.clone().png({compressionLevel:9}).withMetadata({density:300}).toBuffer()
@@ -830,7 +861,7 @@ export async function GET(
     if(exportarImagenes){
       const resultados=await Promise.allSettled(imagenesImpresion.map(img=>
         supabase.storage.from("credenciales-pdf").upload(
-          `documentos/${matriculado.id}/v2-${codigoDocumento}-${img.cara}.${img.formato}`,
+          `documentos/${matriculado.id}/v2-${codigoDocumento}-impresion-v3-${img.cara}.${img.formato}`,
           img.bytes,{contentType:img.formato==="jpg"?"image/jpeg":"image/png",cacheControl:"0",upsert:false}
         )
       ))

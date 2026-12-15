@@ -165,7 +165,7 @@ export function BotonPdfCarnet({
           </select>
           <button type="button" disabled={generando||descargando} onClick={()=>descargarImagen("frente")} className="rounded-lg bg-blue-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-50">Descargar frente {formato.toUpperCase()}</button>
           <button type="button" disabled={generando||descargando} onClick={()=>descargarImagen("dorso")} className="rounded-lg bg-blue-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-50">Descargar dorso {formato.toUpperCase()}</button>
-          <p className="basis-full text-xs text-slate-600">1011 × 638 px · CR80 · Sin reducción. Si la emisión es anterior a esta función, generá una nueva una sola vez para guardar sus imágenes.</p>
+          <p className="basis-full text-xs text-slate-600">1011 × 638 px · CR80 · Sin reducción. Si las imágenes son de una emisión anterior a la corrección de tipografía, generá PDF + imágenes PVC nuevamente una sola vez.</p>
         </div>
       )}
       {error ? (

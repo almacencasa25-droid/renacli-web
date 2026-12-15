@@ -5,7 +5,7 @@ const nextConfig = {
   },
 
   outputFileTracingIncludes: {
-    "/api/carnet-pdf/*": ["./lib/credencial-assets/*.jpg"],
+    "/api/carnet-pdf/*": ["./lib/credencial-assets/*.jpg", "./lib/credencial-assets/arimo.ttf"],
   },
 
   images: {

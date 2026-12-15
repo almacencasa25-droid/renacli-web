@@ -172,9 +172,9 @@ export async function GET(
     if(imagen){
       const codigo=documento.codigo_documento
       if(!/^RPDF-[A-F0-9]{16}$/.test(codigo)||documento.pdf_path!==`documentos/${matriculadoId}/v2-${codigo}.pdf`)return NextResponse.json({error:"Esta emisión no tiene imágenes de impresión. Generá un PDF nuevo con imágenes una única vez."},{status:404})
-      const ruta=`documentos/${matriculadoId}/v2-${codigo}-${cara}.${formato}`
+      const ruta=`documentos/${matriculadoId}/v2-${codigo}-impresion-v3-${cara}.${formato}`
       const {data,error}=await supabase.storage.from("credenciales-pdf").download(ruta)
-      if(error||!data)return NextResponse.json({error:"No hay una imagen guardada para esta emisión. Si es anterior a esta función, generá una nueva credencial con imágenes."},{status:404})
+      if(error||!data)return NextResponse.json({error:"Esta emisión no tiene imágenes con la tipografía corregida. Generá PDF + imágenes PVC nuevamente una sola vez."},{status:404})
       const nombre=(documento.numero_matricula||"RENACLI").replace(/[^A-Za-z0-9_-]/g,"_")
       return new NextResponse(Buffer.from(await data.arrayBuffer()),{headers:{
         "Content-Type":formato==="jpg"?"image/jpeg":"image/png",
