@@ -254,6 +254,8 @@ export async function GET(
     const query = new URL(request.url).searchParams
     const automatico = query.get("auto") === "1"
     const vistaPrevia = query.get("vista") === "1"
+    const caraVista = vistaPrevia ? query.get("cara") : null
+    if(caraVista && caraVista!=="1" && caraVista!=="2") return NextResponse.json({error:"Cara inválida."},{status:400})
     if(vistaPrevia && (automatico || query.get("solicitud")==="1")){
       return NextResponse.json({error:"Modo de vista previa incompatible."},{status:400})
     }
@@ -430,7 +432,7 @@ export async function GET(
     const anchoPagina = 85.6 * MM
     const altoPagina = 53.98 * MM
 
-    const page = pdf.addPage([anchoPagina, altoPagina])
+    let page = pdf.addPage([anchoPagina, altoPagina])
 
     const fontRegular = await pdf.embedFont(
       StandardFonts.Helvetica,
@@ -471,7 +473,10 @@ export async function GET(
     const archivoLogo = archivosLogo?.find(a=>a.name.startsWith("logo-") && a.name.endsWith(".png") && a.name!=="logo-actual.png")
     const {data: logoBlob,error: logoError} = await identidad.download(archivoLogo ? "identidad-visual/"+archivoLogo.name : "identidad-visual/logo-actual.png")
     if(logoError || !logoBlob) return NextResponse.json({error:"No se pudo recuperar el logo institucional oficial. Revisá la configuración de identidad."},{status:503})
-    const logoOficial = await pdf.embedPng(await logoBlob.arrayBuffer())
+    const bytesLogo=await logoBlob.arrayBuffer()
+    const logoOficial = await pdf.embedPng(bytesLogo)
+    const recursosVista = new Map<object,{src:string;recorte?:string}>()
+    if(caraVista) recursosVista.set(logoOficial,{src:"data:image/png;base64,"+Buffer.from(bytesLogo).toString("base64")})
 
     const institucional = azulBase
     const cian = rgb(0.02,0.64,0.89)
@@ -481,6 +486,46 @@ export async function GET(
     const H = altoPagina
     const encabezado = 42
     const pie = 22
+
+    // Vista vectorial: reproduce las mismas operaciones de dibujo del PDF,
+    // sin depender del visor PDF del navegador ni de sus barras de desplazamiento.
+    const svgCaras: string[][]=[[],[]]
+    function xml(v:unknown){return String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;")}
+    function colorSvg(c?:{red:number;green:number;blue:number}){
+      return c ? "rgb("+[c.red,c.green,c.blue].map(n=>Math.round(n*255)).join(",")+")" : "none"
+    }
+    function caraVectorial(original:PDFPage,indice:number):PDFPage{
+      if(!caraVista) return original
+      const out=svgCaras[indice]
+      return new Proxy(original,{
+        get(target,key){
+          const fn=Reflect.get(target,key,target)
+          if(typeof fn!=="function") return fn
+          return (...args:any[])=>{
+            const o=args[0]??{}
+            if(key==="drawRectangle"){
+              out.push('<rect x="'+(o.x??0)+'" y="'+(H-(o.y??0)-o.height)+'" width="'+o.width+'" height="'+o.height+'" fill="'+colorSvg(o.color)+'" stroke="'+colorSvg(o.borderColor)+'" stroke-width="'+(o.borderWidth??0)+'"/>')
+            }else if(key==="drawSvgPath"){
+              const z=args[1]??{}
+              out.push('<path d="'+xml(args[0])+'" transform="translate('+(z.x??0)+' '+(H-(z.y??0))+') scale('+(z.scale??1)+')" fill="'+colorSvg(z.color)+'" stroke="'+colorSvg(z.borderColor)+'" stroke-width="'+(z.borderWidth??0)+'"/>')
+            }else if(key==="drawCircle"){
+              out.push('<circle cx="'+o.x+'" cy="'+(H-o.y)+'" r="'+o.size+'" fill="'+colorSvg(o.color)+'" stroke="'+colorSvg(o.borderColor)+'" stroke-width="'+(o.borderWidth??0)+'"/>')
+            }else if(key==="drawLine"){
+              out.push('<line x1="'+o.start.x+'" y1="'+(H-o.start.y)+'" x2="'+o.end.x+'" y2="'+(H-o.end.y)+'" stroke="'+colorSvg(o.color)+'" stroke-width="'+(o.thickness??1)+'"/>')
+            }else if(key==="drawText"){
+              const z=args[1]??{}
+              out.push('<text x="'+z.x+'" y="'+(H-z.y)+'" font-family="Arial,Helvetica,sans-serif" font-weight="'+(z.font===fontBold?"700":"400")+'" font-size="'+z.size+'" fill="'+colorSvg(z.color)+'">'+xml(args[0])+'</text>')
+            }else if(key==="drawImage"){
+              const recurso=recursosVista.get(args[0])
+              const z=args[1]??{}
+              if(recurso)out.push('<image href="'+xml(recurso.src)+'" x="'+z.x+'" y="'+(H-z.y-z.height)+'" width="'+z.width+'" height="'+z.height+'" preserveAspectRatio="none"'+(recurso.recorte?' clip-path="url(#'+recurso.recorte+')"':'')+'/>')
+            }
+            return fn.apply(target,args)
+          }
+        }
+      })
+    }
+    page=caraVectorial(page,0)
 
     function texto(p: PDFPage, value: string, x: number, y: number, size: number, width: number, bold = true, color = institucional){
       const font = bold ? fontBold : fontRegular
@@ -536,7 +581,9 @@ export async function GET(
     }
     async function qrMarcado(p:PDFPage,url:string,letra:string,x:number,y:number,ancho:number){
       const qr=QRCode.create(url,{errorCorrectionLevel:"H"})
-      const imagen=await pdf.embedPng(await QRCode.toBuffer(url,{width:900,margin:4,errorCorrectionLevel:"H",type:"png"}))
+      const bytesQr=await QRCode.toBuffer(url,{width:900,margin:4,errorCorrectionLevel:"H",type:"png"})
+      const imagen=await pdf.embedPng(bytesQr)
+      if(caraVista) recursosVista.set(imagen,{src:"data:image/png;base64,"+bytesQr.toString("base64")})
       redondeado(p,x-2,y-2,ancho+4,ancho+4,4,celeste)
       redondeado(p,x-1,y-1,ancho+2,ancho+2,3,blanco)
       p.drawImage(imagen,{x,y,width:ancho,height:ancho})
@@ -581,6 +628,7 @@ export async function GET(
           }
 
           if (imagen) {
+            if(caraVista) recursosVista.set(imagen,{src:"data:image/"+(referenciaFoto.includes(".png")?"png":"jpeg")+";base64,"+Buffer.from(bytes).toString("base64"),recorte:"foto"})
             /*
               Reproduce el efecto "object-cover"
               usado en la credencial web RENACLI:
@@ -666,7 +714,7 @@ export async function GET(
     texto(page,"Inscripto: "+formatearFecha(matriculado.fecha_emision),65,8.5,6.5,89,true,blanco)
     texto(page,"Vence: "+formatearFecha(matriculado.fecha_vencimiento),156,8.5,6.5,80,true,blanco)
 
-    const dorso=pdf.addPage([W,H])
+    const dorso=caraVectorial(pdf.addPage([W,H]),1)
     baseTarjeta(dorso)
     const lineas=[
       ["Esta credencial es personal","e intransferible."],
@@ -693,6 +741,10 @@ export async function GET(
       for(const cara of [page,dorso]){
         cara.drawRectangle({x:168,y:H-8,width:W-168,height:8,color:rojo})
         centrado(cara,"VISTA PREVIA - NO VÁLIDA",168,H-5.7,W-168,4.5)
+      }
+      if(caraVista){
+        const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="856" height="539.8" role="img"><defs><clipPath id="foto"><rect x="'+fotoX+'" y="'+(H-fotoY-fotoH)+'" width="'+fotoW+'" height="'+fotoH+'"/></clipPath></defs>'+svgCaras[Number(caraVista)-1].join("")+'</svg>'
+        return new NextResponse(svg,{headers:{"Content-Type":"image/svg+xml; charset=utf-8","Cache-Control":"private, no-store, max-age=0","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; img-src data:; style-src 'none'; sandbox"}})
       }
       // Salida anterior a cualquier registro, anulación o almacenamiento del PDF.
       pdf.setTitle("Vista previa RENACLI - no válida como credencial")

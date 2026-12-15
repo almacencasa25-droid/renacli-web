@@ -93,11 +93,13 @@ export default async function CarnetPage({params}:PageProps){
         </header>
         {habilitado?(
           <>
-            <div className="grid gap-4 xl:grid-cols-2">
+            <div className="grid gap-4 lg:grid-cols-2">
               {[{n:1,titulo:"FRENTE · VERIFICAR MATRÍCULA (M)"},{n:2,titulo:"DORSO · VALORAR AL TÉCNICO (R)"}].map(cara=>(
                 <section key={cara.n} className="min-w-0 overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
                   <h2 className="bg-blue-950 px-4 py-3 text-center text-sm font-bold text-white">{cara.titulo}</h2>
-                  <iframe src={vista+"#page="+cara.n+"&view=Fit&toolbar=0&navpanes=0"} title={cara.titulo} className="block w-full bg-slate-100" style={{height:"clamp(320px, 42vw, 510px)",border:0}}/>
+                  <div className="bg-slate-100 p-3 sm:p-4">
+                    <img src={vista+"&cara="+cara.n+"&v=3"} alt={cara.titulo} width={856} height={540} className="mx-auto block h-auto w-full rounded-xl shadow-md" style={{aspectRatio:"85.60 / 53.98",objectFit:"contain"}}/>
+                  </div>
                 </section>
               ))}
             </div>
