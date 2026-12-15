@@ -4295,13 +4295,6 @@ export default async function AdministradorPage({
                           Renovar matrícula
                         </a>
 
-                        <a
-                          href={`/administrador/carnet/${matriculado.id}`}
-                          style={botonAzul}
-                        >
-                          Ver / Generar carnet
-                        </a>
-
                         <form
                           action={
                             cambiarEstado
