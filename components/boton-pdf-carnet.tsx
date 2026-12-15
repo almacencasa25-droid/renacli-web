@@ -104,7 +104,7 @@ export function BotonPdfCarnet({
     `Credencial-RENACLI-${numeroMatricula}.pdf`
 
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2">
+    <div className="flex flex-wrap items-center justify-start gap-2">
       {codigoPdfVigente ? (
         <a
           href={`/api/carnet-pdf/${matriculadoId}/vigente`}
@@ -112,7 +112,7 @@ export function BotonPdfCarnet({
           rel="noopener noreferrer"
           className="rounded-lg border border-blue-950 bg-white px-4 py-2 text-sm font-bold text-blue-950 transition hover:bg-blue-50"
         >
-          Ver PDF vigente
+          Ver / descargar PDF vigente
         </a>
       ) : null}
 
@@ -124,9 +124,7 @@ export function BotonPdfCarnet({
       >
         {generando
           ? "Generando PDF..."
-          : codigoPdfVigente
-            ? "Generar otro PDF"
-            : "Generar PDF"}
+          : "Generar PDF frente y dorso"}
       </button>
 
       {pdfUrl ? (
@@ -135,7 +133,7 @@ export function BotonPdfCarnet({
           download={nombreArchivo}
           className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white transition hover:bg-emerald-800"
         >
-          Descargar nuevo PDF
+          Descargar PDF frente y dorso
         </a>
       ) : null}
 

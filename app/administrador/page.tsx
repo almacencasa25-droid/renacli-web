@@ -3554,21 +3554,23 @@ export default async function AdministradorPage({
                           {matriculado.foto_url ? "Cambiar foto" : "Cargar foto"}
                         </a>
                       </div>
-                      <section className="min-w-0 flex-[1_1_320px] rounded-xl border border-blue-200 bg-white p-4">
+                    </div>
+
+                    <section style={{margin:"0 0 22px",padding:"16px",border:"1px solid #93c5fd",borderRadius:"12px",background:"#eff6ff",width:"100%",boxSizing:"border-box",minWidth:0}}>
+                        
                         <h4 className="m-0 text-base font-bold text-blue-950">Credencial y documentos</h4>
                         <p className="mb-3 mt-1 text-sm text-slate-600">Tarjeta PVC · Frente y dorso · 85,60 × 53,98 mm</p>
                         {habilitacionDocumentosPorMatriculado.get(matriculado.id) === "habilitado" && !errorConsultaDocumentos && matriculado.numero_matricula ? (
-                          <div className="flex flex-wrap items-center gap-2">
-                            <a href={`/administrador/carnet/${matriculado.id}`} className="rounded-lg border border-blue-950 bg-white px-4 py-2 text-sm font-bold text-blue-950 hover:bg-blue-50">Ver credencial</a>
+                          <div style={{display:"flex",flexWrap:"wrap",alignItems:"flex-start",gap:10}}>
                             <BotonPdfCarnet matriculadoId={matriculado.id} numeroMatricula={matriculado.numero_matricula} codigoPdfVigente={documentosPdf.find(d=>d.activo)?.codigo_documento || null}/>
+                            <a href={`/administrador/carnet/${matriculado.id}`} style={botonBlanco}>Ver credencial</a>
                           </div>
                         ) : (
                           <p className="rounded-lg bg-amber-50 p-2 text-sm font-semibold text-amber-900">{errorConsultaDocumentos || habilitacionDocumentosPorMatriculado.get(matriculado.id)==="error" ? "No se pudo comprobar la documentación. Actualizá la ficha." : "Emisión disponible con matrícula definitiva, vigente y acreditada."}</p>
                         )}
-                        <a href={`/administrador?buscar=1&q=${encodeURIComponent(terminoBusqueda)}&editar=${matriculado.id}`} className="mt-3 inline-block rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-bold text-blue-950 hover:bg-blue-50">Editar datos del matriculado</a>
+                        <a href={`/administrador?buscar=1&q=${encodeURIComponent(terminoBusqueda)}&editar=${matriculado.id}`} className="mt-3 inline-block rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-blue-950 hover:bg-blue-50">Editar datos del matriculado</a>
                         <p className="mb-0 mt-2 text-xs text-slate-500">Imprimir al 100%, sin ajustar a la página. QR delantero: verificar. QR trasero: valorar.</p>
-                      </section>
-                    </div>
+                    </section>
 
                     <div
                       style={{
