@@ -89,7 +89,7 @@ export default async function CarnetPage({params}:PageProps){
             </div>
             {habilitado&&<BotonPdfCarnet matriculadoId={matriculadoId} numeroMatricula={matriculado.numero_matricula} codigoPdfVigente={pdfVigente.data?.codigo_documento||null}/>}
           </div>
-          <p className="mt-3 text-sm text-slate-600">La vista previa muestra el nuevo diseño sin emitir ni anular documentos. Para obtener el PDF oficial con sello verificable, usá «Generar PDF frente y dorso».</p>
+          <p className="mt-3 text-sm text-slate-600"><strong>Vista previa sin validez documental.</strong> No emite ni anula documentos. Para obtener el PDF oficial con sello verificable, usá «Generar PDF frente y dorso».</p>
         </header>
         {habilitado?(
           <>
@@ -98,7 +98,7 @@ export default async function CarnetPage({params}:PageProps){
                 <section key={cara.n} className="min-w-0 overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
                   <h2 className="bg-blue-950 px-4 py-3 text-center text-sm font-bold text-white">{cara.titulo}</h2>
                   <div className="bg-slate-100 p-3 sm:p-4">
-                    <img src={vista+"&cara="+cara.n+"&v=3"} alt={cara.titulo} width={856} height={540} className="mx-auto block h-auto w-full rounded-xl shadow-md" style={{aspectRatio:"85.60 / 53.98",objectFit:"contain"}}/>
+                    <img src={vista+"&cara="+cara.n+"&v=4"} alt={cara.titulo} width={856} height={540} className="mx-auto block h-auto w-full rounded-xl shadow-md" style={{aspectRatio:"85.60 / 53.98",objectFit:"contain"}}/>
                   </div>
                 </section>
               ))}

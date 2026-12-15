@@ -399,7 +399,7 @@ export async function GET(
     ].join("|")
 
     const firmaCompleta = vistaPrevia ? "" : crearSello(payloadFirma)
-    const codigoDocumento = vistaPrevia ? "VISTA PREVIA" : `RPDF-${firmaCompleta.slice(0, 16)}`
+    const codigoDocumento = vistaPrevia ? "VISTA PREVIA - SIN VALIDEZ" : `RPDF-${firmaCompleta.slice(0, 16)}`
 
     /*
       El QR del PDF verifica ESTE documento específico.
@@ -553,19 +553,26 @@ export async function GET(
         const t=i/33
         p.drawRectangle({x:0,y:23+i*2.65,width:W,height:2.8,color:rgb(.91+.075*t,.96+.035*t,.99)})
       }
-      // Fondo superior institucional, con ondas a la derecha.
+      // Encabezado azul continuo y bandera argentina integrada en una cinta
+      // que nace en una curva suave, sin recortes verticales ni superposiciones.
       p.drawRectangle({x:0,y:H-46,width:W,height:46,color:institucional})
-      path(p,`M 141 46 C 177 39 166 9 201 0 H ${W} V 46 Z`,azulMedio)
-      path(p,`M 151 46 C 186 36 177 12 212 0 H ${W} V 46 Z`,azulBrillo)
-      path(p,`M 163 46 C 190 39 181 18 210 11 C 224 7 234 6 ${W} 3 V 41 C 218 44 192 46 163 46 Z`,celeste)
-      // Tres franjas de la bandera argentina, en perspectiva ondulada.
-      path(p,`M 172 29 C 191 11 214 19 ${W} 8 V 18 C 215 29 194 21 172 38 Z`,rgb(.95,.98,1))
-      path(p,`M 172 38 C 194 21 215 29 ${W} 18 V 29 C 216 40 193 32 172 45 Z`,rgb(.20,.68,.92))
-      path(p,`M 154 46 C 185 43 200 38 223 38 Q 234 36 ${W} 33 V 46 Z`,azulBrillo)
-      const sx=214,sy=H-23
-      const sol=rgb(.93,.59,.07)
-      for(let i=0;i<24;i++){const a=i*Math.PI/12;const radio=i%2?4.4:5.6;p.drawLine({start:{x:sx+Math.cos(a)*2.7,y:sy+Math.sin(a)*2.7},end:{x:sx+Math.cos(a)*radio,y:sy+Math.sin(a)*radio},thickness:.48,color:sol})}
-      p.drawCircle({x:sx,y:sy,size:2.8,color:rgb(1,.76,.18),borderColor:sol,borderWidth:.3})
+      path(p,`M 137 46 C 170 45 179 16 204 5 C 221 -2 233 0 ${W} 0 V 46 Z`,azulMedio)
+      path(p,`M 150 46 C 179 44 187 20 208 10 C 225 2 234 2 ${W} 1 V 46 Z`,azulBrillo)
+      // Las tres franjas comparten curvas limítrofes; convergen a la izquierda.
+      path(p,`M 150 46 C 179 44 187 20 208 10 C 225 2 234 2 ${W} 1 L ${W} 10 C 234 12 225 12 210 20 C 190 30 178 46 150 46 Z`,rgb(.38,.76,.94))
+      path(p,`M 150 46 C 178 46 190 30 210 20 C 225 12 234 12 ${W} 10 L ${W} 22 C 234 24 225 24 214 30 C 193 41 177 46 150 46 Z`,blanco)
+      path(p,`M 150 46 C 177 46 193 41 214 30 C 225 24 234 24 ${W} 22 L ${W} 33 C 233 36 224 35 214 39 C 193 47 174 46 150 46 Z`,rgb(.38,.76,.94))
+      // Sutil reflejo celeste bajo la cinta, sin cruzar la franja blanca.
+      path(p,`M 152 46 C 182 46 199 43 217 38 C 230 33 236 35 ${W} 33 V 36 C 235 37 229 37 217 41 C 199 47 176 46 152 46 Z`,rgb(.18,.60,.86))
+      // Sol centrado en la franja blanca.
+      const sx=225,sy=H-20.5
+      const sol=rgb(.81,.47,.06)
+      for(let i=0;i<32;i++){
+        const a=i*Math.PI/16
+        const radio=i%2?3.65:4.45
+        p.drawLine({start:{x:sx+Math.cos(a)*2.25,y:sy+Math.sin(a)*2.25},end:{x:sx+Math.cos(a)*radio,y:sy+Math.sin(a)*radio},thickness:.28,color:sol})
+      }
+      p.drawCircle({x:sx,y:sy,size:2.2,color:rgb(1,.77,.23),borderColor:sol,borderWidth:.32})
       // Logo original, sin recrear ni deformar.
       const escala=Math.min(149/logoOficial.width,43/logoOficial.height)
       const lw=logoOficial.width*escala,lh=logoOficial.height*escala
@@ -738,10 +745,9 @@ export async function GET(
     centrado(dorso,matriculado.numero_matricula+"  |  "+codigoDocumento,0,3.5,W,4.9,celeste)
 
     if(vistaPrevia){
-      for(const cara of [page,dorso]){
-        cara.drawRectangle({x:168,y:H-8,width:W-168,height:8,color:rojo})
-        centrado(cara,"VISTA PREVIA - NO VÁLIDA",168,H-5.7,W-168,4.5)
-      }
+      // Aviso discreto en el pie, sin cubrir el logo ni la bandera.
+      // Se conserva una marca permanente aun si se guarda la previsualización.
+      centrado(page,"VISTA PREVIA - SIN VALIDEZ",0,0.9,W,3.2,celeste)
       if(caraVista){
         const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="856" height="539.8" role="img"><defs><clipPath id="foto"><rect x="'+fotoX+'" y="'+(H-fotoY-fotoH)+'" width="'+fotoW+'" height="'+fotoH+'"/></clipPath></defs>'+svgCaras[Number(caraVista)-1].join("")+'</svg>'
         return new NextResponse(svg,{headers:{"Content-Type":"image/svg+xml; charset=utf-8","Cache-Control":"private, no-store, max-age=0","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; img-src data:; style-src 'none'; sandbox"}})
