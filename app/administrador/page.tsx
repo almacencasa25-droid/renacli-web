@@ -2024,6 +2024,8 @@ export default async function AdministradorPage({
 
   const documentosPorMatriculado =
     new Map<number, DocumentoPdfRenacli[]>()
+  const habilitacionDocumentosPorMatriculado = new Map<number, "habilitado" | "restringido" | "error">()
+  let errorConsultaDocumentos = false
 
   const reputacionPorMatriculado =
     new Map<number, ReputacionMatriculado>()
@@ -2036,6 +2038,18 @@ export default async function AdministradorPage({
 
     const supabaseDocumentos =
       obtenerSupabaseAdmin()
+
+    // Verificar las mismas condiciones que exige el generador PDF.
+    for (let i = 0; i < resultados.length; i += 10) {
+      await Promise.all(resultados.slice(i, i + 10).map(async m => {
+        if (!m.numero_matricula || m.registro_provisorio || estadoEfectivo(m) !== "vigente") {
+          habilitacionDocumentosPorMatriculado.set(m.id, "restringido")
+          return
+        }
+        const r = await supabaseDocumentos.rpc("renacli_documentos_habilitados", {p_id: m.id})
+        habilitacionDocumentosPorMatriculado.set(m.id, r.error || typeof r.data !== "boolean" ? "error" : r.data ? "habilitado" : "restringido")
+      }))
+    }
 
     const {
       data: reputacionesData,
@@ -2082,6 +2096,7 @@ export default async function AdministradorPage({
       })
 
     if (errorDocumentosPdf) {
+      errorConsultaDocumentos = true
       console.error(
         "[RENACLI] Error obteniendo documentos PDF:",
         errorDocumentosPdf
@@ -2974,8 +2989,10 @@ export default async function AdministradorPage({
             </form>
 
             <div
+              id="foto-matriculado"
               style={{
                 marginTop: "24px",
+                scrollMarginTop: "180px",
               }}
             >
               <FotoMatriculado
@@ -3533,7 +3550,24 @@ export default async function AdministradorPage({
                           centrado y que la imagen sea
                           adecuada para la credencial.
                         </p>
+                        <a href={`/administrador?buscar=1&q=${encodeURIComponent(terminoBusqueda)}&editar=${matriculado.id}#foto-matriculado`} className="mt-3 inline-block rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-blue-950 hover:bg-blue-50">
+                          {matriculado.foto_url ? "Cambiar foto" : "Cargar foto"}
+                        </a>
                       </div>
+                      <section className="min-w-0 flex-[1_1_320px] rounded-xl border border-blue-200 bg-white p-4">
+                        <h4 className="m-0 text-base font-bold text-blue-950">Credencial y documentos</h4>
+                        <p className="mb-3 mt-1 text-sm text-slate-600">Tarjeta PVC · Frente y dorso · 85,60 × 53,98 mm</p>
+                        {habilitacionDocumentosPorMatriculado.get(matriculado.id) === "habilitado" && !errorConsultaDocumentos && matriculado.numero_matricula ? (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <a href={`/administrador/carnet/${matriculado.id}`} className="rounded-lg border border-blue-950 bg-white px-4 py-2 text-sm font-bold text-blue-950 hover:bg-blue-50">Ver credencial</a>
+                            <BotonPdfCarnet matriculadoId={matriculado.id} numeroMatricula={matriculado.numero_matricula} codigoPdfVigente={documentosPdf.find(d=>d.activo)?.codigo_documento || null}/>
+                          </div>
+                        ) : (
+                          <p className="rounded-lg bg-amber-50 p-2 text-sm font-semibold text-amber-900">{errorConsultaDocumentos || habilitacionDocumentosPorMatriculado.get(matriculado.id)==="error" ? "No se pudo comprobar la documentación. Actualizá la ficha." : "Emisión disponible con matrícula definitiva, vigente y acreditada."}</p>
+                        )}
+                        <a href={`/administrador?buscar=1&q=${encodeURIComponent(terminoBusqueda)}&editar=${matriculado.id}`} className="mt-3 inline-block rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-bold text-blue-950 hover:bg-blue-50">Editar datos del matriculado</a>
+                        <p className="mb-0 mt-2 text-xs text-slate-500">Imprimir al 100%, sin ajustar a la página. QR delantero: verificar. QR trasero: valorar.</p>
+                      </section>
                     </div>
 
                     <div
