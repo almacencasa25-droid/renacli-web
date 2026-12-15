@@ -8,7 +8,7 @@ export async function GET(_request: Request, {params}: {params: Promise<{codigo:
     return NextResponse.redirect(base+"/verificar-documento/"+codigo,307)
   }
   if(/^RNC-\d{6}$/.test(codigo)){
-    return NextResponse.redirect(base+"/matriculado/"+codigo+"#calificacion",307)
+    return NextResponse.redirect(base+"/valoracion-tecnico/"+codigo,307)
   }
   return NextResponse.json({error:"Código no válido."},{status:404})
 }

@@ -100,7 +100,7 @@ export function FichaMatriculado({
 
               {mostrarEnlace && matriculado.estado!=="provisoria" ? (
                 <Link
-                  href={`/matriculado/${matriculado.matricula}#calificacion`}
+                  href={`/valoracion-tecnico/${encodeURIComponent(matriculado.matricula)}`}
                   className="inline-flex items-center gap-1.5 rounded-md border border-primary/30 bg-background px-2.5 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
                   <Star
@@ -126,7 +126,7 @@ export function FichaMatriculado({
 
             {mostrarEnlace && matriculado.estado!=="provisoria" ? (
               <Link
-                href={`/matriculado/${matriculado.matricula}#calificacion`}
+                href={`/valoracion-tecnico/${encodeURIComponent(matriculado.matricula)}`}
                 className="inline-flex items-center gap-1.5 rounded-md border border-primary/30 bg-background px-2.5 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 <Star

@@ -14,6 +14,7 @@ type Reputacion = {
 type Props = {
   matricula: string
   reputacionInicial?: Reputacion
+  soloReputacion?: boolean
 }
 
 type EstadoEnvio = "idle" | "enviando" | "ok" | "error"
@@ -21,6 +22,7 @@ type EstadoEnvio = "idle" | "enviando" | "ok" | "error"
 export function CalificacionTecnico({
   matricula,
   reputacionInicial,
+  soloReputacion = false,
 }: Props) {
   const [puntuacion, setPuntuacion] = useState(0)
   const [hover, setHover] = useState(0)
@@ -118,6 +120,7 @@ export function CalificacionTecnico({
       id="calificacion"
       className="mt-6 scroll-mt-24 rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6"
     >
+      {!soloReputacion && <>
       <div>
         <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           Valoración del técnico
@@ -253,8 +256,8 @@ export function CalificacionTecnico({
           duplicaciones de votos y no se publica.
         </p>
       </form>
-
-      <div className="mt-6 border-t border-border pt-5">
+      </>}
+      <div className={soloReputacion ? "" : "mt-6 border-t border-border pt-5"}>
         <p className="text-sm font-semibold text-foreground">
           Reputación pública
         </p>
