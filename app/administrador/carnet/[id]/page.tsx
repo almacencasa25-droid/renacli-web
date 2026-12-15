@@ -98,7 +98,7 @@ export default async function CarnetPage({params}:PageProps){
                 <section key={cara.n} className="min-w-0 overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
                   <h2 className="bg-blue-950 px-4 py-3 text-center text-sm font-bold text-white">{cara.titulo}</h2>
                   <div className="bg-slate-100 p-3 sm:p-4">
-                    <img src={vista+"&cara="+cara.n+"&v=7"} alt={cara.titulo} width={856} height={540} className="mx-auto block h-auto w-full rounded-xl shadow-md" style={{aspectRatio:"85.60 / 53.98",objectFit:"contain"}}/>
+                    <img src={vista+"&cara="+cara.n+"&v=8"} alt={cara.titulo} width={856} height={540} className="mx-auto block h-auto w-full rounded-xl shadow-md" style={{aspectRatio:"85.60 / 53.98",objectFit:"contain"}}/>
                   </div>
                 </section>
               ))}

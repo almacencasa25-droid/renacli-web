@@ -615,8 +615,9 @@ export async function GET(
 
     base(page,fondoFrente)
     // Marco de la imagen: x=20..268, y=188..516.
-    // Espacio interno de unos 2 mm; la imagen se contiene SIN recortarla.
-    const fotoX=X(43),fotoY=Y(493),fotoW=X(202),fotoH=282*PY
+    // Marco con margen interno fino de aproximadamente 0,85 mm.
+    // Foto ampliada proporcionalmente, sin recortar ni deformar.
+    const fotoX=X(30),fotoY=Y(506),fotoW=X(228),fotoH=308*PY
     let fotoInsertada=false
     if(matriculado.foto_url){
       try{
@@ -636,7 +637,7 @@ export async function GET(
         }
       }catch(e){console.error("[RENACLI] No se pudo insertar foto en credencial",e)}
     }
-    if(!fotoInsertada)linea(page,"SIN FOTO",43,355,24,202,gris,true,"center")
+    if(!fotoInsertada)linea(page,"SIN FOTO",30,355,24,228,gris,true,"center")
 
     bloque(page,String(matriculado.apellido_nombre||"Sin nombre").toUpperCase(),288,201,439,102,46,2)
     linea(page,"MATRÍCULA: "+matriculado.numero_matricula,295,352,34,425,blanco,true,"center")
