@@ -12,7 +12,6 @@ import {
   StandardFonts,
   rgb,
   pushGraphicsState,
-  concatTransformationMatrix,
   popGraphicsState,
   rectangle,
   clip,
@@ -475,16 +474,6 @@ export async function GET(
     // No contienen datos, fotos ni QR de ejemplo. Se usan exactamente las
     // mismas bases y posiciones en el PDF y en la vista previa SVG.
     const W=anchoPagina,H=altoPagina
-    // Margen físico blanco de seguridad. Escala uniforme: no deformar
-    // la plantilla ni los QR. La página sigue midiendo exactamente CR80.
-    const margenSeguro=2*MM
-    const escalaImpresion=Math.min((W-2*margenSeguro)/W,(H-2*margenSeguro)/H)
-    const margenX=(W-W*escalaImpresion)/2
-    const margenY=(H-H*escalaImpresion)/2
-    function iniciarMargen(p:PDFPage){
-      p.drawRectangle({x:0,y:0,width:W,height:H,color:blanco})
-      p.pushOperators(pushGraphicsState(),concatTransformationMatrix(escalaImpresion,0,0,escalaImpresion,margenX,margenY))
-    }
     const celeste=rgb(.67,.88,1)
     const tinta=rgb(.025,.11,.29)
     const PX=W/1011,PY=H/638
@@ -620,7 +609,6 @@ export async function GET(
       p.drawText(letra,{x:cx-fontBold.widthOfTextAtSize(letra,fs)/2,y:cy-fs*.35,size:fs,font:fontBold,color:blanco})
     }
 
-    iniciarMargen(page)
     base(page,fondoFrente)
     // Marco de la imagen: x=20..268, y=188..516.
     // Espacio interno de unos 2 mm; la imagen se contiene SIN recortarla.
@@ -664,7 +652,6 @@ export async function GET(
     linea(page,"Vencimiento: "+formatearFecha(matriculado.fecha_vencimiento),681,597,27,302,blanco,true,"center")
 
     const dorso=caraVectorial(pdf.addPage([W,H]),1)
-    iniciarMargen(dorso)
     base(dorso,fondoDorso)
     bloque(dorso,"Esta credencial es personal e intransferible.",136,200,468,86,34,2,tinta,false)
     bloque(dorso,"Acredita la inscripción del titular en el registro RENACLI.",136,296,468,104,31,3,tinta,false)
@@ -679,11 +666,9 @@ export async function GET(
       // Se conserva la marca de seguridad dentro del área impresa.
       linea(page,"VISTA PREVIA - SIN VALIDEZ",365,619,12,289,celeste,true,"center")
     }
-    page.pushOperators(popGraphicsState())
-    dorso.pushOperators(popGraphicsState())
     if(vistaPrevia){
       if(caraVista){
-        const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="856" height="539.8" role="img"><defs><clipPath id="foto"><rect x="'+fotoX+'" y="'+(H-fotoY-fotoH)+'" width="'+fotoW+'" height="'+fotoH+'"/></clipPath></defs>'+'<rect width="'+W+'" height="'+H+'" fill="white"/><g transform="translate('+margenX+' '+margenY+') scale('+escalaImpresion+')">'+svgCaras[Number(caraVista)-1].join("")+'</g></svg>'
+        const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="856" height="539.8" role="img"><defs><clipPath id="foto"><rect x="'+fotoX+'" y="'+(H-fotoY-fotoH)+'" width="'+fotoW+'" height="'+fotoH+'"/></clipPath></defs>'+svgCaras[Number(caraVista)-1].join("")+'</svg>'
         return new NextResponse(svg,{headers:{"Content-Type":"image/svg+xml; charset=utf-8","Cache-Control":"private, no-store, max-age=0","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; img-src data:; style-src 'none'; sandbox"}})
       }
       // Salida anterior a cualquier registro, anulación o almacenamiento del PDF.
