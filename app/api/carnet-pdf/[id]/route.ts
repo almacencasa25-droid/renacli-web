@@ -253,6 +253,10 @@ export async function GET(
     const matriculadoId = Number(id)
     const query = new URL(request.url).searchParams
     const automatico = query.get("auto") === "1"
+    const vistaPrevia = query.get("vista") === "1"
+    if(vistaPrevia && (automatico || query.get("solicitud")==="1")){
+      return NextResponse.json({error:"Modo de vista previa incompatible."},{status:400})
+    }
     const anterior = query.get("anterior") || null
     const secret = process.env.SUPABASE_SECRET_KEY
     const instante = request.headers.get("x-renacli-pdf-time") || ""
@@ -318,28 +322,15 @@ export async function GET(
       if(!actual&&anterior)return NextResponse.json({error:"Actualizá el estado de tu credencial."},{status:409})
     }
 
-    const {
-      data: codigoData,
-      error: errorCodigo,
-    } = await supabase.rpc(
-      "obtener_codigo_qr_actual",
-      {
-        p_matriculado_id: matriculadoId,
-      },
-    )
-
-    if (
-      errorCodigo ||
-      !codigoData ||
-      codigoData.length === 0
-    ) {
-      return NextResponse.json(
-        { error: "No se pudo obtener el código QR." },
-        { status: 404 },
-      )
+    // La vista no obtiene ni genera códigos privados: no emite ningún documento.
+    let codigo = ""
+    if(!vistaPrevia){
+      const {data:codigoData,error:errorCodigo}=await supabase.rpc("obtener_codigo_qr_actual",{p_matriculado_id:matriculadoId})
+      if(errorCodigo||!codigoData?.length||!codigoData[0].codigo_verificacion){
+        return NextResponse.json({error:"No se pudo obtener el código QR."},{status:404})
+      }
+      codigo=String(codigoData[0].codigo_verificacion)
     }
-
-    const codigo = codigoData[0].codigo_verificacion as string
 
     const baseUrl = (
       process.env.NEXT_PUBLIC_SITE_URL ||
@@ -405,8 +396,8 @@ export async function GET(
       `generado=${generadoEnIso}`,
     ].join("|")
 
-    const firmaCompleta = crearSello(payloadFirma)
-    const codigoDocumento = `RPDF-${firmaCompleta.slice(0, 16)}`
+    const firmaCompleta = vistaPrevia ? "" : crearSello(payloadFirma)
+    const codigoDocumento = vistaPrevia ? "VISTA PREVIA" : `RPDF-${firmaCompleta.slice(0, 16)}`
 
     /*
       El QR del PDF verifica ESTE documento específico.
@@ -414,7 +405,9 @@ export async function GET(
       la vigencia actual de la matrícula.
     */
     const urlVerificacionDocumento =
-      `${baseUrl}/verificar-documento/${encodeURIComponent(codigoDocumento)}`
+      vistaPrevia
+        ? `${baseUrl}/matriculado/${encodeURIComponent(matriculado.numero_matricula)}`
+        : `${baseUrl}/verificar-documento/${encodeURIComponent(codigoDocumento)}`
 
     const urlValoracion = `${baseUrl}/matriculado/${encodeURIComponent(matriculado.numero_matricula)}#calificacion`
 
@@ -665,6 +658,18 @@ export async function GET(
     centrado(dorso,"www.renacli.com.ar",0,11,W,9.2)
     centrado(dorso,matriculado.numero_matricula+"  |  "+codigoDocumento,0,3.5,W,4.9,celeste)
 
+    if(vistaPrevia){
+      for(const cara of [page,dorso]){
+        cara.drawRectangle({x:168,y:H-8,width:W-168,height:8,color:rojo})
+        centrado(cara,"VISTA PREVIA - NO VÁLIDA",168,H-5.7,W-168,4.5)
+      }
+      // Salida anterior a cualquier registro, anulación o almacenamiento del PDF.
+      pdf.setTitle("Vista previa RENACLI - no válida como credencial")
+      pdf.setSubject("Vista previa administrativa sin emisión")
+      return new NextResponse(Buffer.from(await pdf.save()),{
+        headers:{"Content-Type":"application/pdf","Content-Disposition":'inline; filename="Vista-previa-RENACLI.pdf"',"Cache-Control":"private, no-store, max-age=0","X-Content-Type-Options":"nosniff"}
+      })
+    }
     const pdfBytes = await pdf.save()
     if(automatico){
       const ruta="documentos/"+matriculado.id+"/v2-"+codigoDocumento+".pdf"
