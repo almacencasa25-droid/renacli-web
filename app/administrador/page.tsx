@@ -2558,6 +2558,7 @@ export default async function AdministradorPage({
         )}
 
         {configuracionActiva && <>
+        <section style={{...tarjeta,marginBottom:"24px",borderLeft:"5px solid #1b3a6b"}}><h2 style={{fontSize:18,fontWeight:"bold",color:"#172033"}}>Credenciales PVC — diseño anual</h2><p style={{color:"#475569",margin:"10px 0"}}>Elegí el año y color, revisá el diseño y actualizá las credenciales únicamente con tu confirmación.</p><a href="/administrador/credenciales" style={{display:"inline-block",padding:"12px 18px",background:"#1b3a6b",color:"white",borderRadius:8,fontWeight:700,textDecoration:"none"}}>Gestionar diseño y actualización masiva</a></section>
         <section style={{...tarjeta,marginBottom:"24px"}}>
           <h2 style={{fontSize:18,fontWeight:"bold",color:"#172033"}}>Usuarios y permisos</h2>
           <p style={{color:"#475569",margin:"10px 0"}}>Creá operadores con acceso independiente al portal de matriculación y definí los permisos de cada usuario.</p>

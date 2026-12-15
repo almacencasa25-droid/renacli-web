@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { cookies } from "next/headers"
 import { createClient } from "@supabase/supabase-js"
 import QRCode from "qrcode"
+import { COLORES_CREDENCIAL, esColorCredencial, esAnioCredencial } from "@/lib/diseno-credencial"
 import sharp from "sharp"
 import fontkit from "@pdf-lib/fontkit"
 import { readFile } from "node:fs/promises"
@@ -260,6 +261,8 @@ export async function GET(
     const vistaPrevia = query.get("vista") === "1"
     const caraVista = vistaPrevia ? query.get("cara") : null
     const exportarImagenes = query.get("imagenes")==="1"
+    const lote=query.get("lote")==="1"
+    if(lote&&(request.method!=="POST"||request.headers.get("x-renacli-lote")!=="confirmar"||!exportarImagenes||automatico||vistaPrevia||query.get("solicitud")==="1"))return NextResponse.json({error:"Se requiere confirmación del administrador."},{status:400})
     if(exportarImagenes&&(automatico||vistaPrevia||query.get("solicitud")==="1"))return NextResponse.json({error:"Modo de impresión incompatible."},{status:400})
     const capturarSvg=!!caraVista||exportarImagenes
     if(caraVista && caraVista!=="1" && caraVista!=="2") return NextResponse.json({error:"Cara inválida."},{status:400})
@@ -315,6 +318,25 @@ export async function GET(
     const habilitacion=await supabase.rpc("renacli_documentos_habilitados",{p_id:matriculadoId})
     if(habilitacion.error||typeof habilitacion.data!=="boolean")return NextResponse.json({error:"No se pudo comprobar la asignación de la matrícula."},{status:503})
     if(!habilitacion.data)return NextResponse.json({error:"Documentación inhabilitada hasta la asignación definitiva y acreditación de la matrícula."},{status:403})
+    const {data:disenoGuardado,error:errorDiseno}=await supabase.from("renacli_diseno_credencial").select("anio,color,version").eq("id",1).single()
+    if(errorDiseno||!disenoGuardado||!esAnioCredencial(disenoGuardado.anio)||!esColorCredencial(disenoGuardado.color))return NextResponse.json({error:"No se pudo consultar el diseño vigente."},{status:503})
+    let diseno={anio:disenoGuardado.anio,color:disenoGuardado.color,version:Number(disenoGuardado.version)}
+    if(vistaPrevia&&query.has("disenoAnio")){
+      const anio=query.get("disenoAnio")==="ninguno"?null:Number(query.get("disenoAnio"))
+      const color=query.get("disenoColor")
+      if(!esAnioCredencial(anio)||!esColorCredencial(color))return NextResponse.json({error:"Diseño no válido."},{status:400})
+      diseno={...diseno,anio,color}
+    }
+    let previoImpresion:string|null=null
+    if(exportarImagenes){
+      const {data:previo,error:ep}=await supabase.from("documentos_pdf_renacli").select("codigo_documento,diseno_version").eq("matriculado_id",matriculadoId).eq("activo",true).order("generado_en",{ascending:false}).order("id",{ascending:false}).limit(1).maybeSingle()
+      if(ep)return NextResponse.json({error:"No se pudo comprobar el documento anterior."},{status:503})
+      previoImpresion=previo?.codigo_documento??null
+      if(lote){
+        if(query.get("version")!==String(diseno.version)||(query.get("previo")||null)!==previoImpresion)return NextResponse.json({error:"El diseño o el documento cambió. Actualizá el listado."},{status:409})
+        if(previo?.diseno_version===diseno.version)return NextResponse.json({ok:true,omitida:true,codigoDocumento:previoImpresion})
+      }
+    }
     async function entregarGuardado(ruta:string,codigo:string){
       const {data,error}=await supabase.storage.from("credenciales-pdf").download(ruta)
       if(error||!data)return NextResponse.json({error:"No se pudo recuperar el PDF registrado."},{status:503})
@@ -403,6 +425,7 @@ export async function GET(
       `vencimiento=${matriculado.fecha_vencimiento || ""}`,
       `codigo_qr=${codigo}`,
       `generado=${generadoEnIso}`,
+      ...(diseno.anio===null?[]:[`diseno=${diseno.anio}:${diseno.color}:${diseno.version}`]),
     ].join("|")
 
     const firmaCompleta = vistaPrevia ? "" : crearSello(payloadFirma)
@@ -696,6 +719,16 @@ export async function GET(
     linea(dorso,"A ESTE TÉCNICO",683,507,29,265,blanco,true,"center")
     linea(dorso,"www.renacli.com.ar",280,600,44,540,blanco,true,"center")
     linea(dorso,matriculado.numero_matricula+"  |  "+codigoDocumento,280,620,15,540,celeste,true,"center")
+    // Distintivo anual optativo, sin modificar la bandera, categoría, foto,
+    // QR ni fecha de vencimiento. El color no implica vigencia por sí solo.
+    if(diseno.anio!==null){
+      const hex=COLORES_CREDENCIAL[diseno.color]
+      const colorAnual=rgb(parseInt(hex.slice(1,3),16)/255,parseInt(hex.slice(3,5),16)/255,parseInt(hex.slice(5,7),16)/255)
+      for(const p of [page,dorso]){
+        rect(p,0,164,1011,22,colorAnual)
+        linea(p,"EDICIÓN "+diseno.anio,260,181,18,491,blanco,true,"center")
+      }
+    }
     function svgCara(indice:number){
       return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="1011" height="638" role="img"><defs><clipPath id="foto"><rect x="'+fotoX+'" y="'+(H-fotoY-fotoH)+'" width="'+fotoW+'" height="'+fotoH+'"/></clipPath></defs>'+svgCaras[indice].join("")+'</svg>'
     }
@@ -731,6 +764,27 @@ export async function GET(
       }
     }
     const pdfBytes = await pdf.save()
+    if(exportarImagenes){
+      // Guardar las cinco piezas antes de cambiar el registro. En caso de
+      // fallo previo al registro, la credencial anterior sigue vigente.
+      const ruta=`documentos/${matriculado.id}/v2-${codigoDocumento}.pdf`
+      const archivos=[{ruta,bytes:Buffer.from(pdfBytes),tipo:"application/pdf"},...imagenesImpresion.map(i=>({ruta:`documentos/${matriculado.id}/v2-${codigoDocumento}-impresion-v3-${i.cara}.${i.formato}`,bytes:i.bytes,tipo:i.formato==="jpg"?"image/jpeg":"image/png"}))]
+      const subidas=await Promise.allSettled(archivos.map(i=>supabase.storage.from("credenciales-pdf").upload(i.ruta,i.bytes,{contentType:i.tipo,cacheControl:"0",upsert:false})))
+      if(!subidas.every(x=>x.status==="fulfilled"&&!x.value.error)){
+        await supabase.storage.from("credenciales-pdf").remove(subidas.flatMap((x,i)=>x.status==="fulfilled"&&!x.value.error?[archivos[i].ruta]:[]))
+        return NextResponse.json({error:"No se guardaron todos los archivos. Se conserva la credencial anterior."},{status:503})
+      }
+      const {data:resultado,error:registro}=await supabase.rpc("renacli_registrar_credencial_impresion",{
+        p_id:matriculado.id,p_codigo:codigoDocumento,p_matricula:matriculado.numero_matricula,p_nombre:matriculado.apellido_nombre||"Sin nombre",p_emision:fechaEmisionCredencial||null,p_vencimiento:matriculado.fecha_vencimiento,p_categoria:categoriaTecnica,p_qr:codigo,p_firma:firmaCompleta,p_generado:generadoEnIso,p_ruta:ruta,p_version:diseno.version,p_anterior:previoImpresion
+      })
+      if(registro)return NextResponse.json({error:"No se pudo confirmar el registro. Consultá el estado antes de repetir."},{status:503})
+      if(resultado!==codigoDocumento){
+        await supabase.storage.from("credenciales-pdf").remove(archivos.map(i=>i.ruta))
+        return NextResponse.json({error:"La matrícula, el diseño o el documento cambió. Se conserva la credencial anterior."},{status:409})
+      }
+      if(lote)return NextResponse.json({ok:true,codigoDocumento},{headers:{"Cache-Control":"private, no-store"}})
+      return new NextResponse(Buffer.from(pdfBytes),{headers:{"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="Credencial-RENACLI-'+codigoDocumento+'.pdf"',"Cache-Control":"private, no-store","X-RENACLI-Document-Code":codigoDocumento,"X-RENACLI-Images":"listas"}})
+    }
     if(automatico){
       const ruta="documentos/"+matriculado.id+"/v2-"+codigoDocumento+".pdf"
       const {error:subida}=await supabase.storage.from("credenciales-pdf").upload(ruta,Buffer.from(pdfBytes),{contentType:"application/pdf",cacheControl:"0",upsert:false})
@@ -855,19 +909,7 @@ export async function GET(
       )
     }
 
-    // Guardado privado e inmutable, asociado al mismo PDF ya registrado.
-    // La descarga de cada cara no emite ni anula ningún documento.
-    let estadoImagenes="no-solicitadas"
-    if(exportarImagenes){
-      const resultados=await Promise.allSettled(imagenesImpresion.map(img=>
-        supabase.storage.from("credenciales-pdf").upload(
-          `documentos/${matriculado.id}/v2-${codigoDocumento}-impresion-v3-${img.cara}.${img.formato}`,
-          img.bytes,{contentType:img.formato==="jpg"?"image/jpeg":"image/png",cacheControl:"0",upsert:false}
-        )
-      ))
-      estadoImagenes=resultados.every(r=>r.status==="fulfilled"&&!r.value.error)?"listas":"incompletas"
-      if(estadoImagenes==="incompletas")console.error("[RENACLI] No se pudieron guardar todas las imágenes de impresión",codigoDocumento)
-    }
+    const estadoImagenes="no-solicitadas"
     const nombreSeguro = matriculado.numero_matricula.replace(
       /[^A-Za-z0-9_-]/g,
       "_",
@@ -963,4 +1005,9 @@ export async function GET(
       { status: 500 },
     )
   }
+}
+
+export async function POST(request:NextRequest,props:RouteProps){
+  if(new URL(request.url).searchParams.get("lote")!=="1")return NextResponse.json({error:"Operación no admitida."},{status:405})
+  return GET(request,props)
 }
