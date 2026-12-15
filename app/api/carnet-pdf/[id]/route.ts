@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { cookies } from "next/headers"
 import { createClient } from "@supabase/supabase-js"
 import QRCode from "qrcode"
+import sharp from "sharp"
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { descargarFotoPrivada } from "@/lib/fotos"
@@ -257,6 +258,9 @@ export async function GET(
     const automatico = query.get("auto") === "1"
     const vistaPrevia = query.get("vista") === "1"
     const caraVista = vistaPrevia ? query.get("cara") : null
+    const exportarImagenes = query.get("imagenes")==="1"
+    if(exportarImagenes&&(automatico||vistaPrevia||query.get("solicitud")==="1"))return NextResponse.json({error:"Modo de impresión incompatible."},{status:400})
+    const capturarSvg=!!caraVista||exportarImagenes
     if(caraVista && caraVista!=="1" && caraVista!=="2") return NextResponse.json({error:"Cara inválida."},{status:400})
     if(vistaPrevia && (automatico || query.get("solicitud")==="1")){
       return NextResponse.json({error:"Modo de vista previa incompatible."},{status:400})
@@ -485,7 +489,7 @@ export async function GET(
       readFile(join(process.cwd(),"lib/credencial-assets/dorso.jpg"))
     ])
     const [fondoFrente,fondoDorso]=await Promise.all([pdf.embedJpg(bytesFrente),pdf.embedJpg(bytesDorso)])
-    if(caraVista){
+    if(capturarSvg){
       recursosVista.set(fondoFrente,{src:"data:image/jpeg;base64,"+bytesFrente.toString("base64")})
       recursosVista.set(fondoDorso,{src:"data:image/jpeg;base64,"+bytesDorso.toString("base64")})
     }
@@ -497,7 +501,7 @@ export async function GET(
     if(logoError||!logoBlob)return NextResponse.json({error:"No se pudo recuperar el logo institucional oficial."},{status:503})
     const bytesLogo=await logoBlob.arrayBuffer()
     const logoOficial=await pdf.embedPng(bytesLogo)
-    if(caraVista)recursosVista.set(logoOficial,{src:"data:image/png;base64,"+Buffer.from(bytesLogo).toString("base64")})
+    if(capturarSvg)recursosVista.set(logoOficial,{src:"data:image/png;base64,"+Buffer.from(bytesLogo).toString("base64")})
 
     // Vista vectorial: reproduce las mismas operaciones de dibujo del PDF,
     // sin depender del visor PDF del navegador ni de sus barras de desplazamiento.
@@ -507,7 +511,7 @@ export async function GET(
       return c ? "rgb("+[c.red,c.green,c.blue].map(n=>Math.round(n*255)).join(",")+")" : "none"
     }
     function caraVectorial(original:PDFPage,indice:number):PDFPage{
-      if(!caraVista) return original
+      if(!capturarSvg) return original
       const out=svgCaras[indice]
       return new Proxy(original,{
         get(target,key){
@@ -595,7 +599,7 @@ export async function GET(
       const qr=QRCode.create(url,{errorCorrectionLevel:"H"})
       const bytesQr=await QRCode.toBuffer(url,{width:1000,margin:4,errorCorrectionLevel:"H",type:"png"})
       const imagen=await pdf.embedPng(bytesQr)
-      if(caraVista)recursosVista.set(imagen,{src:"data:image/png;base64,"+bytesQr.toString("base64")})
+      if(capturarSvg)recursosVista.set(imagen,{src:"data:image/png;base64,"+bytesQr.toString("base64")})
       const size=X(tam),xx=X(x),yy=Y(top)-size
       p.drawImage(imagen,{x:xx,y:yy,width:size,height:size})
       // Zona de silencio intacta y marca central moderada.
@@ -623,7 +627,7 @@ export async function GET(
           const esJPG=bytes[0]===255&&bytes[1]===216
           const imagen=esPNG?await pdf.embedPng(bytes):esJPG?await pdf.embedJpg(bytes):null
           if(imagen){
-            if(caraVista)recursosVista.set(imagen,{src:"data:image/"+(esPNG?"png":"jpeg")+";base64,"+Buffer.from(bytes).toString("base64")})
+            if(capturarSvg)recursosVista.set(imagen,{src:"data:image/"+(esPNG?"png":"jpeg")+";base64,"+Buffer.from(bytes).toString("base64")})
             const escala=Math.min(fotoW/imagen.width,fotoH/imagen.height)
             const w=imagen.width*escala,h=imagen.height*escala
             page.drawImage(imagen,{x:fotoX+(fotoW-w)/2,y:fotoY+(fotoH-h)/2,width:w,height:h})
@@ -662,13 +666,16 @@ export async function GET(
     linea(dorso,"A ESTE TÉCNICO",683,507,29,265,blanco,true,"center")
     linea(dorso,"www.renacli.com.ar",280,600,44,540,blanco,true,"center")
     linea(dorso,matriculado.numero_matricula+"  |  "+codigoDocumento,280,620,15,540,celeste,true,"center")
+    function svgCara(indice:number){
+      return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="1011" height="638" role="img"><defs><clipPath id="foto"><rect x="'+fotoX+'" y="'+(H-fotoY-fotoH)+'" width="'+fotoW+'" height="'+fotoH+'"/></clipPath></defs>'+svgCaras[indice].join("")+'</svg>'
+    }
     if(vistaPrevia){
       // Se conserva la marca de seguridad dentro del área impresa.
       linea(page,"VISTA PREVIA - SIN VALIDEZ",365,619,12,289,celeste,true,"center")
     }
     if(vistaPrevia){
       if(caraVista){
-        const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="856" height="539.8" role="img"><defs><clipPath id="foto"><rect x="'+fotoX+'" y="'+(H-fotoY-fotoH)+'" width="'+fotoW+'" height="'+fotoH+'"/></clipPath></defs>'+svgCaras[Number(caraVista)-1].join("")+'</svg>'
+        const svg=svgCara(Number(caraVista)-1)
         return new NextResponse(svg,{headers:{"Content-Type":"image/svg+xml; charset=utf-8","Cache-Control":"private, no-store, max-age=0","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; img-src data:; style-src 'none'; sandbox"}})
       }
       // Salida anterior a cualquier registro, anulación o almacenamiento del PDF.
@@ -677,6 +684,19 @@ export async function GET(
       return new NextResponse(Buffer.from(await pdf.save()),{
         headers:{"Content-Type":"application/pdf","Content-Disposition":'inline; filename="Vista-previa-RENACLI.pdf"',"Cache-Control":"private, no-store, max-age=0","X-Content-Type-Options":"nosniff"}
       })
+    }
+    // Renderizar las dos caras antes de emitir el documento, con el mismo
+    // código RPDF y QR que el PDF. No se generan documentos independientes.
+    const imagenesImpresion:{cara:string;formato:"jpg"|"png";bytes:Buffer}[]=[]
+    if(exportarImagenes){
+      for(const [indice,cara] of ["frente","dorso"].entries()){
+        const baseImagen=sharp(Buffer.from(svgCara(indice))).resize(1011,638,{fit:"fill"}).flatten({background:"#ffffff"}).toColourspace("srgb")
+        const [jpg,png]=await Promise.all([
+          baseImagen.clone().jpeg({quality:100,chromaSubsampling:"4:4:4"}).withMetadata({density:300}).toBuffer(),
+          baseImagen.clone().png({compressionLevel:9}).withMetadata({density:300}).toBuffer()
+        ])
+        imagenesImpresion.push({cara,formato:"jpg",bytes:jpg},{cara,formato:"png",bytes:png})
+      }
     }
     const pdfBytes = await pdf.save()
     if(automatico){
@@ -803,6 +823,19 @@ export async function GET(
       )
     }
 
+    // Guardado privado e inmutable, asociado al mismo PDF ya registrado.
+    // La descarga de cada cara no emite ni anula ningún documento.
+    let estadoImagenes="no-solicitadas"
+    if(exportarImagenes){
+      const resultados=await Promise.allSettled(imagenesImpresion.map(img=>
+        supabase.storage.from("credenciales-pdf").upload(
+          `documentos/${matriculado.id}/v2-${codigoDocumento}-${img.cara}.${img.formato}`,
+          img.bytes,{contentType:img.formato==="jpg"?"image/jpeg":"image/png",cacheControl:"0",upsert:false}
+        )
+      ))
+      estadoImagenes=resultados.every(r=>r.status==="fulfilled"&&!r.value.error)?"listas":"incompletas"
+      if(estadoImagenes==="incompletas")console.error("[RENACLI] No se pudieron guardar todas las imágenes de impresión",codigoDocumento)
+    }
     const nombreSeguro = matriculado.numero_matricula.replace(
       /[^A-Za-z0-9_-]/g,
       "_",
@@ -880,6 +913,7 @@ export async function GET(
             `attachment; filename="Credencial-RENACLI-${nombreSeguro}.pdf"`,
           "Cache-Control": "private, no-store, max-age=0",
           "X-RENACLI-Document-Code": codigoDocumento,
+          "X-RENACLI-Images": estadoImagenes,
         },
       },
     )

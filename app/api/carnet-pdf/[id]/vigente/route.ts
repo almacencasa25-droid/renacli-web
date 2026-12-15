@@ -63,7 +63,7 @@ async function adminAutorizado() {
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: RouteProps,
 ) {
   try {
@@ -98,6 +98,19 @@ export async function GET(
     }
 
     const supabase = obtenerSupabaseAdmin()
+    const query=new URL(request.url).searchParams
+    const formato=query.get("formato")
+    const cara=query.get("cara")
+    const imagen=formato!==null||cara!==null
+    if(imagen&&((formato!=="jpg"&&formato!=="png")||(cara!=="frente"&&cara!=="dorso")))return NextResponse.json({error:"Formato o cara inválidos."},{status:400})
+    if(imagen){
+      const [pago,habilitacion]=await Promise.all([
+        supabase.rpc("renacli_estado_pago_acceso",{p_id:matriculadoId}),
+        supabase.rpc("renacli_documentos_habilitados",{p_id:matriculadoId})
+      ])
+      if(pago.error||habilitacion.error||typeof pago.data?.pendiente!=="boolean"||typeof habilitacion.data!=="boolean")return NextResponse.json({error:"No se pudo comprobar la habilitación de la credencial."},{status:503})
+      if(pago.data.pendiente||!habilitacion.data)return NextResponse.json({error:"La documentación está inhabilitada hasta regularizar la matrícula."},{status:403})
+    }
 
     const {
       data: documento,
@@ -156,6 +169,21 @@ export async function GET(
       )
     }
 
+    if(imagen){
+      const codigo=documento.codigo_documento
+      if(!/^RPDF-[A-F0-9]{16}$/.test(codigo)||documento.pdf_path!==`documentos/${matriculadoId}/v2-${codigo}.pdf`)return NextResponse.json({error:"Esta emisión no tiene imágenes de impresión. Generá un PDF nuevo con imágenes una única vez."},{status:404})
+      const ruta=`documentos/${matriculadoId}/v2-${codigo}-${cara}.${formato}`
+      const {data,error}=await supabase.storage.from("credenciales-pdf").download(ruta)
+      if(error||!data)return NextResponse.json({error:"No hay una imagen guardada para esta emisión. Si es anterior a esta función, generá una nueva credencial con imágenes."},{status:404})
+      const nombre=(documento.numero_matricula||"RENACLI").replace(/[^A-Za-z0-9_-]/g,"_")
+      return new NextResponse(Buffer.from(await data.arrayBuffer()),{headers:{
+        "Content-Type":formato==="jpg"?"image/jpeg":"image/png",
+        "Content-Disposition":`attachment; filename="Credencial-RENACLI-${nombre}-${cara}.${formato}"`,
+        "Cache-Control":"private, no-store, max-age=0",
+        "X-RENACLI-Document-Code":codigo,
+        "X-Content-Type-Options":"nosniff"
+      }})
+    }
     const {
       data: archivo,
       error: errorArchivo,
