@@ -98,14 +98,14 @@ export default async function CarnetPage({params}:PageProps){
                 <section key={cara.n} className="min-w-0 overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
                   <h2 className="bg-blue-950 px-4 py-3 text-center text-sm font-bold text-white">{cara.titulo}</h2>
                   <div className="bg-slate-100 p-3 sm:p-4">
-                    <img src={vista+"&cara="+cara.n+"&v=5"} alt={cara.titulo} width={856} height={540} className="mx-auto block h-auto w-full rounded-xl shadow-md" style={{aspectRatio:"85.60 / 53.98",objectFit:"contain"}}/>
+                    <img src={vista+"&cara="+cara.n+"&v=6"} alt={cara.titulo} width={856} height={540} className="mx-auto block h-auto w-full rounded-xl shadow-md" style={{aspectRatio:"85.60 / 53.98",objectFit:"contain"}}/>
                   </div>
                 </section>
               ))}
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <a href={vista+"#view=FitH"} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-blue-950 bg-white px-4 py-2 font-bold text-blue-950">Abrir vista previa completa (2 páginas)</a>
-              <p className="text-sm text-slate-600">Para imprimir el documento oficial: tamaño real (100%), sin ajustar a página. La foto conserva margen interno y proporción original. No imprimas la vista previa.</p>
+              <p className="text-sm text-slate-600">Para imprimir el documento oficial: tamaño real (100%), sin ajustar a página. Margen blanco de seguridad de al menos 2 mm en los cuatro bordes. La foto conserva su margen interno y proporción original. No imprimas la vista previa.</p>
             </div>
           </>
         ):<p className="rounded-xl border border-amber-300 bg-amber-50 p-4 font-semibold text-amber-900">{habilitacion.error||pdfVigente.error?"No se pudo comprobar la documentación. Volvé a la ficha e intentá nuevamente.":"La credencial se habilita únicamente con matrícula definitiva, vigente y acreditada."}</p>}
