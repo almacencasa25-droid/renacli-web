@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { cookies } from "next/headers"
 import { createClient } from "@supabase/supabase-js"
 import QRCode from "qrcode"
+import { readFile } from "node:fs/promises"
+import { join } from "node:path"
 import { descargarFotoPrivada } from "@/lib/fotos"
 import {
   PDFDocument,
@@ -467,25 +469,35 @@ export async function GET(
     const verde = rgb(0.07, 0.42, 0.24)
     const rojo = rgb(0.72, 0.12, 0.12)
 
-    // Mismo logo oficial configurado en /api/identidad/logo.
-    const identidad = supabase.storage.from("fotos-matriculados")
-    const {data: archivosLogo} = await identidad.list("identidad-visual", {limit:100, sortBy:{column:"name",order:"desc"}})
-    const archivoLogo = archivosLogo?.find(a=>a.name.startsWith("logo-") && a.name.endsWith(".png") && a.name!=="logo-actual.png")
-    const {data: logoBlob,error: logoError} = await identidad.download(archivoLogo ? "identidad-visual/"+archivoLogo.name : "identidad-visual/logo-actual.png")
-    if(logoError || !logoBlob) return NextResponse.json({error:"No se pudo recuperar el logo institucional oficial. Revisá la configuración de identidad."},{status:503})
-    const bytesLogo=await logoBlob.arrayBuffer()
-    const logoOficial = await pdf.embedPng(bytesLogo)
-    const recursosVista = new Map<object,{src:string;recorte?:string}>()
-    if(caraVista) recursosVista.set(logoOficial,{src:"data:image/png;base64,"+Buffer.from(bytesLogo).toString("base64")})
 
-    const institucional = azulBase
-    const cian = rgb(0.02,0.64,0.89)
-    const celeste = rgb(0.52,0.82,0.96)
-    const cuerpo = rgb(0.95,0.98,1)
-    const W = anchoPagina
-    const H = altoPagina
-    const encabezado = 42
-    const pie = 22
+    // Las dos bases JPG proceden del diseño aprobado por administración.
+    // No contienen datos, fotos ni QR de ejemplo. Se usan exactamente las
+    // mismas bases y posiciones en el PDF y en la vista previa SVG.
+    const W=anchoPagina,H=altoPagina
+    const celeste=rgb(.67,.88,1)
+    const tinta=rgb(.025,.11,.29)
+    const PX=W/1011,PY=H/638
+    const X=(v:number)=>v*PX
+    const Y=(v:number)=>H-v*PY
+    const recursosVista = new Map<object,{src:string;recorte?:string}>()
+    const [bytesFrente,bytesDorso]=await Promise.all([
+      readFile(join(process.cwd(),"lib/credencial-assets/frente.jpg")),
+      readFile(join(process.cwd(),"lib/credencial-assets/dorso.jpg"))
+    ])
+    const [fondoFrente,fondoDorso]=await Promise.all([pdf.embedJpg(bytesFrente),pdf.embedJpg(bytesDorso)])
+    if(caraVista){
+      recursosVista.set(fondoFrente,{src:"data:image/jpeg;base64,"+bytesFrente.toString("base64")})
+      recursosVista.set(fondoDorso,{src:"data:image/jpeg;base64,"+bytesDorso.toString("base64")})
+    }
+    // El logo sigue siendo el oficial registrado en la identidad visual.
+    const identidad=supabase.storage.from("fotos-matriculados")
+    const {data:archivosLogo}=await identidad.list("identidad-visual",{limit:100,sortBy:{column:"name",order:"desc"}})
+    const archivoLogo=archivosLogo?.find(a=>a.name.startsWith("logo-")&&a.name.endsWith(".png")&&a.name!=="logo-actual.png")
+    const {data:logoBlob,error:logoError}=await identidad.download(archivoLogo?"identidad-visual/"+archivoLogo.name:"identidad-visual/logo-actual.png")
+    if(logoError||!logoBlob)return NextResponse.json({error:"No se pudo recuperar el logo institucional oficial."},{status:503})
+    const bytesLogo=await logoBlob.arrayBuffer()
+    const logoOficial=await pdf.embedPng(bytesLogo)
+    if(caraVista)recursosVista.set(logoOficial,{src:"data:image/png;base64,"+Buffer.from(bytesLogo).toString("base64")})
 
     // Vista vectorial: reproduce las mismas operaciones de dibujo del PDF,
     // sin depender del visor PDF del navegador ni de sus barras de desplazamiento.
@@ -527,227 +539,133 @@ export async function GET(
     }
     page=caraVectorial(page,0)
 
-    function texto(p: PDFPage, value: string, x: number, y: number, size: number, width: number, bold = true, color = institucional){
-      const font = bold ? fontBold : fontRegular
-      p.drawText(recortarTextoPorAncho(value,font,size,width),{x,y,size,font,color})
+    // Coordenadas de diseño sobre el lienzo original de 1011 x 638 px.
+    // Las dimensiones físicas siguen siendo 85,60 x 53,98 mm.
+    function rect(p:PDFPage,x:number,top:number,w:number,h:number,color:ReturnType<typeof rgb>){
+      p.drawRectangle({x:X(x),y:Y(top+h),width:X(w),height:h*PY,color})
     }
-    function centrado(p:PDFPage,value:string,x:number,y:number,width:number,size:number,color=blanco){
-      const str=recortarTextoPorAncho(value,fontBold,size,width-2)
-      p.drawText(str,{x:x+(width-fontBold.widthOfTextAtSize(str,size))/2,y,size,font:fontBold,color})
-    }
-    // Diseño CR80: curvas vectoriales, logo oficial y bandera ondulada.
-    // Los paths usan coordenadas de arriba hacia abajo.
-    const azulOscuro=rgb(.025,.08,.23), azulMedio=rgb(.025,.24,.49)
-    const azulBrillo=rgb(.02,.42,.72), hielo=rgb(.87,.95,.99)
-    function path(p:PDFPage,d:string,color:ReturnType<typeof rgb>){
+    function round(p:PDFPage,x:number,top:number,w:number,h:number,r:number,color:ReturnType<typeof rgb>){
+      const a=X(x),b=X(x+w),t=top*PY,z=(top+h)*PY,rx=X(r),ry=r*PY
+      const d=`M ${a+rx} ${t} H ${b-rx} Q ${b} ${t} ${b} ${t+ry} V ${z-ry} Q ${b} ${z} ${b-rx} ${z} H ${a+rx} Q ${a} ${z} ${a} ${z-ry} V ${t+ry} Q ${a} ${t} ${a+rx} ${t} Z`
       p.drawSvgPath(d,{x:0,y:H,color})
     }
-    function redondeado(p:PDFPage,x:number,y:number,w:number,h:number,r:number,color:ReturnType<typeof rgb>){
-      const t=H-y-h,b=t+h,e=x+w
-      path(p,`M ${x+r} ${t} H ${e-r} Q ${e} ${t} ${e} ${t+r} V ${b-r} Q ${e} ${b} ${e-r} ${b} H ${x+r} Q ${x} ${b} ${x} ${b-r} V ${t+r} Q ${x} ${t} ${x+r} ${t} Z`,color)
+    function limpio(v:unknown){
+      return String(v??"").normalize("NFC").replace(/[\r\n\t]+/g," ").replace(/[^\x20-\x7e\xa0-\xff\u20ac\u2013\u2014\u2018\u2019\u201c\u201d]/g,"").trim()
     }
-    function baseTarjeta(p:PDFPage){
-      p.drawRectangle({x:0,y:0,width:W,height:H,color:hielo})
-      // Cuerpo con degradado suave de celeste a blanco.
-      for(let i=0;i<34;i++){
-        const t=i/33
-        p.drawRectangle({x:0,y:23+i*2.65,width:W,height:2.8,color:rgb(.91+.075*t,.96+.035*t,.99)})
+    function ancho(txt:string,fs:number,bold=true){
+      return (bold?fontBold:fontRegular).widthOfTextAtSize(txt,fs*PX)/PX
+    }
+    function linea(p:PDFPage,value:unknown,x:number,baseline:number,fs:number,maxW:number,color=tinta,bold=true,align:"left"|"center"="left"){
+      let txt=limpio(value)
+      if(!txt)return
+      // Ajuste proporcional antes de recurrir al recorte.
+      const tam=Math.min(fs,fs*maxW/Math.max(1,ancho(txt,fs,bold)))
+      const offset=align==="center"?(maxW-ancho(txt,tam,bold))/2:0
+      p.drawText(txt,{x:X(x+Math.max(0,offset)),y:Y(baseline),size:tam*PX,font:bold?fontBold:fontRegular,color})
+    }
+    function bloque(p:PDFPage,value:unknown,x:number,top:number,w:number,h:number,maxSize:number,maxLines:number,color=tinta,bold=true){
+      const txt=limpio(value)
+      if(!txt)return
+      let fs=maxSize,lines:string[]=[]
+      for(;fs>=12;fs-=1){
+        lines=[]
+        let actual=""
+        for(const palabra of txt.split(/\s+/)){
+          const siguiente=actual?actual+" "+palabra:palabra
+          if(actual&&ancho(siguiente,fs,bold)>w){lines.push(actual);actual=palabra}
+          else actual=siguiente
+        }
+        if(actual)lines.push(actual)
+        if(lines.length<=maxLines&&lines.every(l=>ancho(l,fs,bold)<=w)&&lines.length*fs*1.12<=h)break
       }
-      // Encabezado azul continuo y bandera argentina integrada en una cinta
-      // que nace en una curva suave, sin recortes verticales ni superposiciones.
-      p.drawRectangle({x:0,y:H-46,width:W,height:46,color:institucional})
-      path(p,`M 137 46 C 170 45 179 16 204 5 C 221 -2 233 0 ${W} 0 V 46 Z`,azulMedio)
-      path(p,`M 150 46 C 179 44 187 20 208 10 C 225 2 234 2 ${W} 1 V 46 Z`,azulBrillo)
-      // Las tres franjas comparten curvas limítrofes; convergen a la izquierda.
-      path(p,`M 150 46 C 179 44 187 20 208 10 C 225 2 234 2 ${W} 1 L ${W} 10 C 234 12 225 12 210 20 C 190 30 178 46 150 46 Z`,rgb(.38,.76,.94))
-      path(p,`M 150 46 C 178 46 190 30 210 20 C 225 12 234 12 ${W} 10 L ${W} 22 C 234 24 225 24 214 30 C 193 41 177 46 150 46 Z`,blanco)
-      path(p,`M 150 46 C 177 46 193 41 214 30 C 225 24 234 24 ${W} 22 L ${W} 33 C 233 36 224 35 214 39 C 193 47 174 46 150 46 Z`,rgb(.38,.76,.94))
-      // Sutil reflejo celeste bajo la cinta, sin cruzar la franja blanca.
-      path(p,`M 152 46 C 182 46 199 43 217 38 C 230 33 236 35 ${W} 33 V 36 C 235 37 229 37 217 41 C 199 47 176 46 152 46 Z`,rgb(.18,.60,.86))
-      // Sol centrado en la franja blanca.
-      const sx=225,sy=H-20.5
-      const sol=rgb(.81,.47,.06)
-      for(let i=0;i<32;i++){
-        const a=i*Math.PI/16
-        const radio=i%2?3.65:4.45
-        p.drawLine({start:{x:sx+Math.cos(a)*2.25,y:sy+Math.sin(a)*2.25},end:{x:sx+Math.cos(a)*radio,y:sy+Math.sin(a)*radio},thickness:.28,color:sol})
-      }
-      p.drawCircle({x:sx,y:sy,size:2.2,color:rgb(1,.77,.23),borderColor:sol,borderWidth:.32})
-      // Logo original, sin recrear ni deformar.
-      const escala=Math.min(149/logoOficial.width,43/logoOficial.height)
+      fs=Math.max(12,fs)
+      if(lines.length>maxLines){lines=lines.slice(0,maxLines);lines[maxLines-1]+="..."}
+      const leading=fs*1.12
+      const first=top+(h-lines.length*leading)/2+fs*.89
+      lines.forEach((l,i)=>linea(p,l,x,first+i*leading,fs,w,color,bold))
+    }
+    function base(p:PDFPage,fondo:typeof fondoFrente){
+      p.drawImage(fondo,{x:0,y:0,width:W,height:H})
+      // Logo oficial, completo y proporcionado, sin recrear letras.
+      const escala=Math.min(X(620)/logoOficial.width,153*PY/logoOficial.height)
       const lw=logoOficial.width*escala,lh=logoOficial.height*escala
-      p.drawImage(logoOficial,{x:8,y:H-46+(46-lh)/2,width:lw,height:lh})
-      p.drawRectangle({x:0,y:H-46.7,width:W,height:1.2,color:cian})
-      // Pie oscuro y franjas curvas que evocan el diseño aprobado.
-      p.drawRectangle({x:0,y:0,width:W,height:21,color:azulOscuro})
-      path(p,`M 0 133 C 55 125 99 139 164 135 C 202 133 227 126 ${W} 114 V 135 C 220 146 193 145 164 144 C 89 138 53 136 0 144 Z`,azulMedio)
-      path(p,`M 0 130 C 43 123 91 137 164 132 C 200 130 228 122 ${W} 110 V 119 C 220 132 194 137 164 138 C 89 143 45 128 0 136 Z`,cian)
-      path(p,`M 0 128 C 53 125 94 135 164 130 C 205 127 228 119 ${W} 108 V 112 C 223 125 202 132 164 134 C 95 139 49 129 0 132 Z`,celeste)
-      // Línea exterior fina, impresión sin márgenes añadidos.
-      p.drawRectangle({x:.5,y:.5,width:W-1,height:H-1,borderColor:azulMedio,borderWidth:.65})
+      p.drawImage(logoOficial,{x:X(43)+(X(620)-lw)/2,y:Y(10)-(153*PY+lh)/2,width:lw,height:lh})
     }
-    async function qrMarcado(p:PDFPage,url:string,letra:string,x:number,y:number,ancho:number){
+    async function qrMarcado(p:PDFPage,url:string,letra:string,x:number,top:number,tam:number){
       const qr=QRCode.create(url,{errorCorrectionLevel:"H"})
-      const bytesQr=await QRCode.toBuffer(url,{width:900,margin:4,errorCorrectionLevel:"H",type:"png"})
+      const bytesQr=await QRCode.toBuffer(url,{width:1000,margin:4,errorCorrectionLevel:"H",type:"png"})
       const imagen=await pdf.embedPng(bytesQr)
-      if(caraVista) recursosVista.set(imagen,{src:"data:image/png;base64,"+bytesQr.toString("base64")})
-      redondeado(p,x-2,y-2,ancho+4,ancho+4,4,celeste)
-      redondeado(p,x-1,y-1,ancho+2,ancho+2,3,blanco)
-      p.drawImage(imagen,{x,y,width:ancho,height:ancho})
-      // Marca central pequeña. Conserva los patrones de localización y zona de silencio.
-      const modulo=ancho/(qr.modules.size+8)
-      const lado=(qr.modules.size<=41?9:5)*modulo,centroX=x+ancho/2,centroY=y+ancho/2
-      p.drawRectangle({x:centroX-lado/2,y:centroY-lado/2,width:lado,height:lado,color:blanco})
-      redondeado(p,centroX-lado*.4,centroY-lado*.4,lado*.8,lado*.8,lado*.13,azulMedio)
-      const fs=lado*.69
-      p.drawText(letra,{x:centroX-fontBold.widthOfTextAtSize(letra,fs)/2,y:centroY-fs*.36,size:fs,font:fontBold,color:blanco})
+      if(caraVista)recursosVista.set(imagen,{src:"data:image/png;base64,"+bytesQr.toString("base64")})
+      const size=X(tam),xx=X(x),yy=Y(top)-size
+      p.drawImage(imagen,{x:xx,y:yy,width:size,height:size})
+      // Zona de silencio intacta y marca central moderada.
+      const mod=size/(qr.modules.size+8)
+      const lado=(qr.modules.size<=41?9:5)*mod
+      const cx=xx+size/2,cy=yy+size/2
+      p.drawRectangle({x:cx-lado/2,y:cy-lado/2,width:lado,height:lado,color:blanco})
+      const d=lado*.80
+      round(p,(cx-d/2)/PX,(H-cy-d/2)/PY,d/PX,d/PY,d/PX*.13,rgb(.015,.19,.43))
+      const fs=lado*.67
+      p.drawText(letra,{x:cx-fontBold.widthOfTextAtSize(letra,fs)/2,y:cy-fs*.35,size:fs,font:fontBold,color:blanco})
     }
-    baseTarjeta(page)
-    const fotoX=8,fotoY=31,fotoW=53,fotoH=73
-    redondeado(page,fotoX-2,fotoY-2,fotoW+4,fotoH+4,5,azulMedio)
-    redondeado(page,fotoX-1,fotoY-1,fotoW+2,fotoH+2,4,blanco)
-    page.drawRectangle({x:fotoX,y:fotoY,width:fotoW,height:fotoH,color:grisClaro})
-    let fotoInsertada = false
 
-    if (matriculado.foto_url) {
-      try {
-        const fotoPrivada = await descargarFotoPrivada(
-          matriculado.foto_url,
-        )
-
-        if (fotoPrivada) {
-          const bytes = new Uint8Array(fotoPrivada)
-
-          const referenciaFoto =
-            matriculado.foto_url.toLowerCase()
-
-          let imagen = null
-
-          if (
-            referenciaFoto.includes(".png")
-          ) {
-            imagen = await pdf.embedPng(bytes)
-          } else if (
-            referenciaFoto.includes(".jpg") ||
-            referenciaFoto.includes(".jpeg")
-          ) {
-            imagen = await pdf.embedJpg(bytes)
-          }
-
-          if (imagen) {
-            if(caraVista) recursosVista.set(imagen,{src:"data:image/"+(referenciaFoto.includes(".png")?"png":"jpeg")+";base64,"+Buffer.from(bytes).toString("base64"),recorte:"foto"})
-            /*
-              Reproduce el efecto "object-cover"
-              usado en la credencial web RENACLI:
-              llena todo el marco, mantiene la
-              proporción y recorta solo el sobrante.
-            */
-            const escala = Math.max(
-              fotoW / imagen.width,
-              fotoH / imagen.height,
-            )
-
-            const anchoImagen =
-              imagen.width * escala
-            const altoImagen =
-              imagen.height * escala
-
-            const x =
-              fotoX + (fotoW - anchoImagen) / 2
-            const y =
-              fotoY + (fotoH - altoImagen) / 2
-
-            page.pushOperators(
-              pushGraphicsState(),
-              rectangle(
-                fotoX,
-                fotoY,
-                fotoW,
-                fotoH,
-              ),
-              clip(),
-              endPath(),
-            )
-
-            page.drawImage(imagen, {
-              x,
-              y,
-              width: anchoImagen,
-              height: altoImagen,
-            })
-
-            page.pushOperators(
-              popGraphicsState(),
-            )
-
-            fotoInsertada = true
+    base(page,fondoFrente)
+    // Marco de la imagen: x=20..268, y=188..516.
+    // Espacio interno de unos 2 mm; la imagen se contiene SIN recortarla.
+    const fotoX=X(43),fotoY=Y(493),fotoW=X(202),fotoH=282*PY
+    let fotoInsertada=false
+    if(matriculado.foto_url){
+      try{
+        const fotoPrivada=await descargarFotoPrivada(matriculado.foto_url)
+        if(fotoPrivada){
+          const bytes=new Uint8Array(fotoPrivada)
+          const esPNG=bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71
+          const esJPG=bytes[0]===255&&bytes[1]===216
+          const imagen=esPNG?await pdf.embedPng(bytes):esJPG?await pdf.embedJpg(bytes):null
+          if(imagen){
+            if(caraVista)recursosVista.set(imagen,{src:"data:image/"+(esPNG?"png":"jpeg")+";base64,"+Buffer.from(bytes).toString("base64")})
+            const escala=Math.min(fotoW/imagen.width,fotoH/imagen.height)
+            const w=imagen.width*escala,h=imagen.height*escala
+            page.drawImage(imagen,{x:fotoX+(fotoW-w)/2,y:fotoY+(fotoH-h)/2,width:w,height:h})
+            fotoInsertada=true
           }
         }
-      } catch {
-        // Si la foto falla, el PDF se genera sin foto.
-      }
+      }catch(e){console.error("[RENACLI] No se pudo insertar foto en credencial",e)}
     }
+    if(!fotoInsertada)linea(page,"SIN FOTO",43,355,24,202,gris,true,"center")
 
-    if (!fotoInsertada) {
-      page.drawText("SIN FOTO", {
-        x: fotoX + 8,
-        y: fotoY + fotoH/2,
-        size: 6,
-        font: fontBold,
-        color: gris,
-      })
-    }
+    bloque(page,String(matriculado.apellido_nombre||"Sin nombre").toUpperCase(),288,201,439,102,46,2)
+    linea(page,"MATRÍCULA: "+matriculado.numero_matricula,295,352,34,425,blanco,true,"center")
+    linea(page,"CATEGORÍA:",373,410,26,340)
+    if(categoriaTecnica!=="base")round(page,371,421,353,49,14,azul)
+    linea(page,nombreCategoria,379,455,29,337,blanco,true,"center")
+    bloque(page,"ESP. "+(matriculado.especialidad||"Climatización y refrigeración"),285,476,445,48,23,2)
 
+    await qrMarcado(page,urlVerificacionDocumento,"M",753,204,236)
+    linea(page,"VERIFICAR",762,471,28,221,blanco,true,"center")
+    linea(page,"MATRÍCULA",762,501,28,221,blanco,true,"center")
 
-    const dx=65,dw=106
-    const nombre=String(matriculado.apellido_nombre||"Sin nombre").toUpperCase()
-    const nombreLineas=envolverTextoPorAncho(nombre,fontBold,10,dw,2)
-    nombreLineas.forEach((linea,i)=>texto(page,linea,dx,99-i*11,10,dw))
-    redondeado(page,dx,68,dw,12,3,azulMedio)
-    centrado(page,"MATRÍCULA: "+matriculado.numero_matricula,dx,71.1,dw,8)
-    texto(page,"CATEGORÍA:",dx,59,5.5,dw)
-    redondeado(page,dx,45,dw,11,3,categoriaTecnica==="base"?azulBrillo:azul)
-    centrado(page,nombreCategoria,dx,48,dw,7.3)
-    const especialidadLineas=envolverTextoPorAncho("ESP. "+(matriculado.especialidad||"Climatización y refrigeración"),fontBold,5.8,dw,2)
-    especialidadLineas.forEach((linea,i)=>texto(page,linea,dx,36-i*7,5.8,dw))
-    const qrX=W-68,qrY=45,qrW=61
-    await qrMarcado(page,urlVerificacionDocumento,"M",qrX,qrY,qrW)
-    redondeado(page,qrX,27,qrW,16,3,azulMedio)
-    centrado(page,"VERIFICAR",qrX,35,qrW,6.4)
-    centrado(page,"MATRÍCULA",qrX,28.7,qrW,6.4)
     const estadoTexto=estadoEfectivo.toUpperCase().replace(/_/g," ")
-    redondeado(page,6,4,55,14,5,estadoTexto==="VIGENTE"?verde:rojo)
-    centrado(page,estadoTexto,6,8.5,55,7.7)
-    texto(page,"Inscripto: "+formatearFecha(matriculado.fecha_emision),65,8.5,6.5,89,true,blanco)
-    texto(page,"Vence: "+formatearFecha(matriculado.fecha_vencimiento),156,8.5,6.5,80,true,blanco)
+    if(estadoTexto!=="VIGENTE")round(page,24,563,302,60,22,rojo)
+    linea(page,estadoTexto,estadoTexto==="VIGENTE"?110:34,601,36,estadoTexto==="VIGENTE"?205:282,blanco,true,"center")
+    linea(page,"Inscripto: "+formatearFecha(matriculado.fecha_emision),363,597,27,291,blanco,true,"center")
+    linea(page,"Vencimiento: "+formatearFecha(matriculado.fecha_vencimiento),681,597,27,302,blanco,true,"center")
 
     const dorso=caraVectorial(pdf.addPage([W,H]),1)
-    baseTarjeta(dorso)
-    const lineas=[
-      ["Esta credencial es personal","e intransferible."],
-      ["Acredita la inscripción del titular","en el registro RENACLI."],
-      ["Tu opinión contribuye a mejorar","la calidad del servicio técnico."],
-    ]
-    lineas.forEach((grupo,i)=>{
-      const y=96-i*22
-      dorso.drawCircle({x:11,y:y-1,size:3.2,color:institucional})
-      dorso.drawLine({start:{x:9.5,y:y-1},end:{x:10.6,y:y-2.1},thickness:.7,color:blanco})
-      dorso.drawLine({start:{x:10.6,y:y-2.1},end:{x:13,y:y+1},thickness:.7,color:blanco})
-      grupo.forEach((linea,j)=>texto(dorso,linea,18,y-j*8,7.6,146,i===2))
-    })
-    texto(dorso,"No sustituye habilitaciones exigidas por ley.",9,25.5,5.2,158,false,gris)
-    dorso.drawLine({start:{x:169,y:29},end:{x:169,y:104},thickness:.6,color:celeste})
-    await qrMarcado(dorso,urlValoracion,"R",qrX,qrY,qrW)
-    redondeado(dorso,qrX,27,qrW,16,3,azulMedio)
-    centrado(dorso,"VALORÁ",qrX,35,qrW,6.4)
-    centrado(dorso,"A ESTE TÉCNICO",qrX,28.7,qrW,6.0)
-    centrado(dorso,"www.renacli.com.ar",0,11,W,10.5)
-    centrado(dorso,matriculado.numero_matricula+"  |  "+codigoDocumento,0,3.5,W,4.9,celeste)
-
+    base(dorso,fondoDorso)
+    bloque(dorso,"Esta credencial es personal e intransferible.",136,200,468,86,34,2,tinta,false)
+    bloque(dorso,"Acredita la inscripción del titular en el registro RENACLI.",136,296,468,104,31,3,tinta,false)
+    bloque(dorso,"Tu opinión contribuye a mejorar la calidad del servicio técnico.",136,410,468,105,32,3,tinta,true)
+    linea(dorso,"No sustituye habilitaciones exigidas por ley.",36,535,17,580,gris,false)
+    await qrMarcado(dorso,urlValoracion,"R",696,203,238)
+    linea(dorso,"VALORÁ",683,477,29,265,blanco,true,"center")
+    linea(dorso,"A ESTE TÉCNICO",683,507,29,265,blanco,true,"center")
+    linea(dorso,"www.renacli.com.ar",280,600,44,540,blanco,true,"center")
+    linea(dorso,matriculado.numero_matricula+"  |  "+codigoDocumento,280,620,15,540,celeste,true,"center")
     if(vistaPrevia){
       // Aviso discreto en el pie, sin cubrir el logo ni la bandera.
       // Se conserva una marca permanente aun si se guarda la previsualización.
-      centrado(page,"VISTA PREVIA - SIN VALIDEZ",0,0.9,W,3.2,celeste)
+      linea(page,"VISTA PREVIA - SIN VALIDEZ",365,619,12,289,celeste,true,"center")
       if(caraVista){
         const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="856" height="539.8" role="img"><defs><clipPath id="foto"><rect x="'+fotoX+'" y="'+(H-fotoY-fotoH)+'" width="'+fotoW+'" height="'+fotoH+'"/></clipPath></defs>'+svgCaras[Number(caraVista)-1].join("")+'</svg>'
         return new NextResponse(svg,{headers:{"Content-Type":"image/svg+xml; charset=utf-8","Cache-Control":"private, no-store, max-age=0","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; img-src data:; style-src 'none'; sandbox"}})

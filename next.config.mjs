@@ -4,6 +4,10 @@ const nextConfig = {
     ignoreBuildErrors: true,
   },
 
+  outputFileTracingIncludes: {
+    "/api/carnet-pdf/*": ["./lib/credencial-assets/*.jpg"],
+  },
+
   images: {
     unoptimized: true,
   },
