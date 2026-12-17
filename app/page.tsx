@@ -1,3 +1,4 @@
+import { leerDisenoPublico } from "@/lib/diseno-publico"
 import NovedadesPopup from "@/components/NovedadesPopup"
 import Link from "next/link"
 import { redirect } from "next/navigation"
@@ -111,16 +112,21 @@ async function consultarDocumento(formData: FormData) {
   redirect("/verificar-documento/" + encodeURIComponent(codigo))
 }
 
-export default function Home() {
+export const dynamic = "force-dynamic"
+
+export default async function Home() {
+  const institucional = await leerDisenoPublico() === "institucional"
   return (
-    <div className="flex min-h-dvh flex-col bg-background">
+    <div className={`flex min-h-dvh flex-col bg-background${institucional ? " renacli-institucional" : ""}`}>
+
       <SiteHeader />
       <NovedadesPopup destino="web" />
 
       <main className="flex-1">
         {/* ENCABEZADO */}
-        <section className="border-b border-border bg-secondary/40">
-          <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
+        <section className="rnc-public-hero border-b border-border bg-secondary/40">
+          <div className="rnc-hero-inner mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
+            {institucional ? <div className="rnc-hero-argentina"><div className="rnc-flag" role="img" aria-label="Bandera argentina"><span aria-hidden="true">☀</span></div><div><p className="rnc-argentina-name">Argentina</p><p className="rnc-argentina-detail">Climatización y refrigeración</p></div></div> : null}
             <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Consulta pública de matrículas
             </p>
@@ -136,7 +142,7 @@ export default function Home() {
         </section>
 
         {/* SECTOR PARA MATRICULADOS */}
-        <section className="mx-auto max-w-5xl px-4 pt-6 sm:px-6">
+        <section className="rnc-public-garantias mx-auto max-w-5xl px-4 pt-6 sm:px-6">
           <div className="flex flex-col gap-4 rounded-2xl border border-[#1b3a6b]/20 bg-[#1b3a6b] p-5 text-white shadow-sm sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-blue-200">Exclusivo para matriculados vigentes</p>
@@ -148,7 +154,7 @@ export default function Home() {
         </section>
 
         {/* ACCESOS RÁPIDOS */}
-        <section className="border-b border-border bg-background">
+        <section className="rnc-public-accesos border-b border-border bg-background">
           <div className="mx-auto max-w-5xl px-4 py-5 sm:px-6">
             <p className="mb-3 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Accesos rápidos
@@ -307,7 +313,7 @@ export default function Home() {
         </section>
 
         {/* INFORMACIÓN GENERAL */}
-        <section className="mx-auto max-w-5xl px-4 pb-4 sm:px-6">
+        <section className="rnc-public-info mx-auto max-w-5xl px-4 pb-4 sm:px-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             {INFORMACION.map((item) => {
               const Icono = item.icono
