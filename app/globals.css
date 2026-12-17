@@ -171,115 +171,166 @@
   }
 }
 
-/* Portada institucional optativa. Ninguna regla afecta el estilo clásico ni
-   las rutas de credenciales, trámites, garantías o administración. */
+/* Apariencia institucional, exclusivamente en la portada optativa.
+   La preferencia clásica conserva los estilos, estructura y funcionalidades originales. */
 .renacli-institucional {
-  --background: #f4f8fb;
-  --secondary: #eaf3fa;
+  --background: #f3f7fb;
+  --secondary: #e7f1fa;
   --muted: #e9f0f6;
-  --foreground: #132c47;
-  --muted-foreground: #4c647b;
-  --primary: #104773;
+  --foreground: #142a42;
+  --muted-foreground: #4a627b;
+  --primary: #075d98;
   --primary-foreground: #fff;
-  --border: #d4e2ee;
-  --input: #ccdae7;
-  --ring: #2686b6;
-  --accent: #65b8e1;
-  --accent-foreground: #0b3153;
+  --border: #d4e1ed;
+  --input: #c6d9e7;
+  --ring: #1386c6;
+  --accent: #80c5ef;
+  --accent-foreground: #09283e;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  background: #f3f7fb;
 }
+/* Brand remains the registered, unmodified logo. */
 .renacli-institucional > header {
-  /* El logotipo y su URL permanecen exactamente iguales. */
-  background: #104773;
-  box-shadow: 0 4px 18px #133c6220;
+  background: #0b416b;
+  border-bottom: 0;
+  box-shadow: 0 4px 22px #06294733;
+  z-index: 40;
+}
+.renacli-institucional > header > div:first-child {
+  width: min(100%, 1320px);
+  max-width: 1320px;
+  padding: 17px clamp(20px, 4.5vw, 48px);
+  gap: 24px;
 }
 .renacli-institucional > header > div:last-child {
-  height: 5px;
-  background: linear-gradient(90deg, #77bfe8 0%, #77bfe8 38%, #fff 49%, #fff 51%, #77bfe8 62%, #2586ba 100%);
+  height: 4px;
+  background: linear-gradient(90deg,#4dabe4 0%,#8acdf2 46%,#fff 49%,#fff 51%,#8acdf2 54%,#1382be 100%);
 }
-.renacli-institucional .rnc-public-hero {
-  background: radial-gradient(ellipse at 92% 20%, #deeffb 0, transparent 52%), linear-gradient(115deg, #f9fcff, #edf5fc 65%, #e0eff9);
-  border-bottom: 1px solid #cedfec;
+.renacli-institucional .rnc-header-links {display:flex; gap:clamp(19px,2.8vw,40px); align-items:center; margin-left:auto; color:#eef8ff; font-weight:600; font-size:14px; white-space:nowrap;}
+.renacli-institucional .rnc-header-links a {position:relative; padding-block:12px; text-decoration:none;}
+.renacli-institucional .rnc-header-links a:hover {color:#97daff;}
+.renacli-institucional .rnc-header-links a:hover::after {content:""; position:absolute; bottom:4px; inset-inline:0; height:2px; background:#8bd5fd; border-radius:2px;}
+.renacli-institucional > header button {border-radius:11px; background:#ffffff12; border-color:#ffffff44;}
+/* Editorial hero: sector photography, strong readable typography, country identity */
+.renacli-institucional .rnc-portada {
+  position: relative; isolation:isolate; min-height: 418px; overflow:hidden;
+  background: #091f39;
+  color: #fff;
 }
-.renacli-institucional .rnc-hero-inner {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  column-gap: clamp(20px, 5vw, 66px);
-  padding-top: clamp(32px, 5vw, 58px);
-  padding-bottom: clamp(32px, 5vw, 58px);
+.renacli-institucional .rnc-portada-media {
+  position:absolute; z-index:-1; top:0; bottom:0; right:0; width:64%; overflow:hidden;
 }
-.renacli-institucional .rnc-hero-inner > p,
-.renacli-institucional .rnc-hero-inner > h1 {grid-column: 1;}
-.renacli-institucional .rnc-hero-inner > p:first-of-type {color: #245d85; letter-spacing: .12em;}
-.renacli-institucional .rnc-hero-inner > h1 {
-  color: #10395d;
-  font-size: clamp(1.9rem, 3.75vw, 2.9rem);
-  line-height: 1.12;
-  letter-spacing: -.025em;
+.renacli-institucional .rnc-portada-media img {width:100%;height:100%;object-fit:cover;object-position:65% 45%;}
+.renacli-institucional .rnc-portada-media::after {
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(90deg,#091f39 0%,#091f39f2 13%,#091f3980 36%,transparent 64%),linear-gradient(0deg,#091f3966,transparent 54%);
 }
-.renacli-institucional .rnc-hero-argentina {
-  grid-column: 2; grid-row: 1 / span 3;
-  align-self: center;
-  display: flex; align-items: center; gap: 15px;
-  padding: 18px 22px;
-  border: 1px solid #c7deee;
-  background: #fff;
-  border-radius: 14px;
-  box-shadow: 0 8px 28px #183a5810;
-}
-.renacli-institucional .rnc-flag {
-  position: relative; flex: none;
-  display: grid; place-items: center;
-  width: 91px; aspect-ratio: 1.6;
-  border-radius: 5px; overflow: hidden;
-  background: linear-gradient(105deg, #ffffff24, #082d4930 45%, #ffffff30 75%, #082d4915), linear-gradient(to bottom, #74bce5 0 33.333%, white 33.333% 66.666%, #74bce5 66.666% 100%);
-  box-shadow: 0 3px 7px #123d5a26;
-  outline: 1px solid #b9d1df;
-}
-.renacli-institucional .rnc-flag > span {color: #bb841c; font-family: Arial, sans-serif; font-size: 20px; line-height: 1; text-shadow: 0 1px 0 #ffe8a8;}
-.renacli-institucional .rnc-argentina-name {font-size: 1.13rem; font-weight: 800; color: #133e65; line-height: 1.25;}
-.renacli-institucional .rnc-argentina-detail {margin-top: 4px; font-size: .74rem; font-weight: 600; color: #536d83; max-width: 145px; line-height: 1.5;}
-.renacli-institucional .rnc-public-garantias > div {
-  background: linear-gradient(112deg,#173b65,#155985);
-  border-color: #1b527d;
-  border-radius: 16px;
-  box-shadow: 0 8px 24px #0b365b1a;
-}
-.renacli-institucional .rnc-public-accesos {background: transparent;}
+.renacli-institucional .rnc-portada-inner {position:relative; width:min(100%,1320px); margin:auto; padding:58px clamp(20px,4.5vw,48px) 64px; min-height:418px; display:flex; align-items:center;}
+.renacli-institucional .rnc-portada-copy {width:min(610px,57%);}
+.renacli-institucional .rnc-identidad-pais {display:flex; align-items:center; gap:10px; font-size:13px; font-weight:600; color:#d9edff; line-height:1.3; margin-bottom:28px;}
+.renacli-institucional .rnc-identidad-pais img {width:58px; height:auto; display:block; object-fit:contain; border-radius:4px; box-shadow:0 3px 12px #0006; outline:1px solid #ffffff50;}
+.renacli-institucional .rnc-identidad-pais>span:first-of-type {font-weight:800;letter-spacing:.025em;color:white;}
+.renacli-institucional .rnc-identidad-separador {color:#80c5ef;}
+.renacli-institucional .rnc-portada-eyebrow {color:#85cefa; font-size:12px; font-weight:800; letter-spacing:.15em; text-transform:uppercase; margin-bottom:12px;}
+.renacli-institucional .rnc-portada h1 {font-size:clamp(2.5rem,5.25vw,4.75rem); font-weight:800; line-height:.99; letter-spacing:-.05em; color:white; text-wrap:balance; margin:0;}
+.renacli-institucional .rnc-portada h1 span {display:block;color:#83d4ff;}
+.renacli-institucional .rnc-portada-description {margin-top:20px; max-width:480px; color:#e1eef9; font-size:clamp(1rem,1.5vw,1.18rem); line-height:1.58; font-weight:400;}
+.renacli-institucional .rnc-portada-actions {display:flex; flex-wrap:wrap; align-items:center; gap:14px; margin-top:30px;}
+.renacli-institucional .rnc-cta-main,.renacli-institucional .rnc-cta-secondary {display:inline-flex; align-items:center; justify-content:center; gap:10px; min-height:54px; padding:14px 20px; font-size:14px; line-height:1.2; font-weight:800; border-radius:10px; text-decoration:none; transition:background .2s,transform .2s,box-shadow .2s;}
+.renacli-institucional .rnc-cta-main {background:#8ed6ff;color:#082f51;box-shadow:0 6px 24px #0004;}
+.renacli-institucional .rnc-cta-main:hover {background:#c1e8ff; transform:translateY(-2px);}
+.renacli-institucional .rnc-cta-secondary {background:#102c48b0; border:1px solid #b9dbf080; color:#fff;}
+.renacli-institucional .rnc-cta-secondary:hover {background:#1b4e73;}
+.renacli-institucional .rnc-portada-acento {position:absolute;z-index:2;bottom:0;left:0;width:100%;height:5px;background:linear-gradient(90deg,#60b9ef 0%,#60b9ef 37%,#fff 37%,#fff 41%,#60b9ef 41%,#0a619a 100%);}
+/* Quick-access service grid */
+.renacli-institucional .rnc-public-accesos {background:#fff; border-bottom:1px solid #dce6ee;}
+.renacli-institucional .rnc-public-accesos > div {max-width:1320px;padding:25px clamp(20px,4.5vw,48px) 29px;}
+.renacli-institucional .rnc-public-accesos > div > p {color:#245777;text-align:left;font-size:12px;letter-spacing:.1em;margin-bottom:13px;}
+.renacli-institucional .rnc-public-accesos .grid {gap:12px;}
 .renacli-institucional .rnc-public-accesos .grid > a {
-  border-color: #d5e4ef;
-  box-shadow: 0 3px 12px #1b496a09;
-  padding-top: 15px; padding-bottom: 15px;
+  min-height:116px; justify-content:flex-start; align-items:flex-start; text-align:left; padding:16px 14px; gap:12px;
+  border:1px solid #dce8f1; background:#f5faff; border-radius:13px; box-shadow:0 3px 8px #123b6009; transition:transform .22s,background .22s,border-color .22s,box-shadow .22s;
 }
-.renacli-institucional .rnc-public-accesos .grid > a > svg {
-  background: #e4f1fa; border-radius: 9px; padding: 7px;
-  width: 36px; height: 36px; color: #135b88;
+.renacli-institucional .rnc-public-accesos .grid > a > svg {width:38px;height:38px;padding:8px;border-radius:10px;background:#d8edfb;color:#075d98;flex-shrink:0;}
+.renacli-institucional .rnc-public-accesos .grid > a span {font-size:14px; line-height:1.3; font-weight:700; color:#153c5f;}
+.renacli-institucional .rnc-public-accesos .grid > a:first-child {background:#085b96;border-color:#085b96;box-shadow:0 6px 16px #085b9630;}
+.renacli-institucional .rnc-public-accesos .grid > a:first-child span {color:white;}
+.renacli-institucional .rnc-public-accesos .grid > a:first-child svg {background:#ffffff1c;color:white;}
+.renacli-institucional .rnc-public-accesos .grid > a:hover {transform:translateY(-3px);background:#dff1ff;border-color:#6ab5e6;box-shadow:0 8px 20px #0d416822;}
+.renacli-institucional .rnc-public-accesos .grid > a:first-child:hover {background:#064a7c;}
+/* Distinct member service band, main forms and secondary cards */
+.renacli-institucional .rnc-public-garantias {max-width:1320px;width:100%;padding:27px clamp(20px,4.5vw,48px) 0;}
+.renacli-institucional .rnc-public-garantias > div {
+  border:0;border-radius:16px;
+  padding:22px 28px; background:linear-gradient(118deg,#09375c,#075c90 72%,#0780ad);
+  box-shadow:0 12px 22px #0c446416; position:relative; overflow:hidden; isolation:isolate;
 }
-.renacli-institucional .rnc-public-accesos .grid > a:hover {
-  background: #e9f5fc; border-color: #67afd5;
-  box-shadow: 0 5px 18px #174a681a;
+.renacli-institucional .rnc-public-garantias > div::before {content:"";position:absolute;z-index:-1;right:-45px;top:-100px;width:320px;height:320px; border:35px solid #9cddff24;border-radius:50%;}
+.renacli-institucional .rnc-public-garantias h2 {font-size:clamp(1.13rem,2vw,1.5rem);line-height:1.22;}
+.renacli-institucional .rnc-public-garantias > div > a {border-radius:9px; color:#0b436f; box-shadow:0 5px 12px #082c4427;}
+.renacli-institucional #verificar > div {max-width:1320px;width:100%;padding:30px clamp(20px,4.5vw,48px) 25px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:24px;align-items:start;}
+.renacli-institucional #verificar > div > div:first-child {min-width:0; gap:0;}
+.renacli-institucional #verificar > div > div:first-child > div:first-child {border-top:5px solid #2a9bda;border-radius:16px;padding:26px;box-shadow:0 10px 32px #0e355b13;}
+.renacli-institucional #verificar form > div:first-of-type {font-size:16px;background:#e4f2fc;color:#0b4c7b;border:0;padding:15px 16px;border-radius:10px;font-weight:750;}
+.renacli-institucional #verificar form #termino {min-height:54px;font-size:17px;border:1px solid #b8cfdf;background:#f9fcff;border-radius:9px;}
+.renacli-institucional #verificar form button[type=submit] {border-radius:9px;min-height:52px;}
+.renacli-institucional #verificar > div > div:first-child > div:nth-child(2):not(:empty) {margin-top:20px;}
+.renacli-institucional #autenticidad {margin:0;border:1px solid #e7cd8d;border-left:5px solid #d19b30;box-shadow:0 8px 24px #60460e0a;background:#fffdf6;border-radius:16px;padding:24px;}
+.renacli-institucional #credencial {margin:0;grid-column:1/-1;border:1px solid #c5dceb;background:linear-gradient(115deg,#e5f3fd,#fff);border-radius:16px;box-shadow:0 5px 20px #0e355b0a;padding:25px;}
+.renacli-institucional #credencial > div {display:grid;grid-template-columns:62px 1fr auto;text-align:left;align-items:center;gap:4px 15px;}
+.renacli-institucional #credencial > div > span {grid-row:1/3;width:58px;height:58px;background:#cfeafa;border-radius:14px;color:#075b96;}
+.renacli-institucional #credencial h2 {grid-column:2;margin:0;color:#153e62;font-size:1.25rem;}
+.renacli-institucional #credencial p:first-of-type {grid-column:2;margin:0;}
+.renacli-institucional #credencial a {grid-column:3;grid-row:1/3;margin:0;white-space:nowrap;}
+.renacli-institucional #credencial p:last-of-type {grid-column:2/4;margin:6px 0 0;}
+.renacli-institucional .rnc-public-info,.renacli-institucional #contacto,.renacli-institucional #informacion,.renacli-institucional #normativas {width:100%;max-width:1320px;padding-left:clamp(20px,4.5vw,48px);padding-right:clamp(20px,4.5vw,48px);}
+.renacli-institucional .rnc-public-info .grid > div {border:1px solid #d5e4ee;border-top:4px solid #69b8e9;box-shadow:0 7px 20px #173b5b0a;border-radius:14px;padding:23px;}
+.renacli-institucional .rnc-public-info .grid > div > svg {width:40px;height:40px;padding:8px;background:#e3f1fb;border-radius:10px;color:#075d98;}
+.renacli-institucional .rnc-public-info .grid > div h2 {font-size:16px;color:#143c60;}
+.renacli-institucional #contacto > div,.renacli-institucional #normativas > div {background:#fff;border-radius:18px;border:1px solid #d5e4ee;box-shadow:0 8px 32px #0d3d6611;border-top:4px solid #2c91cb;}
+.renacli-institucional #contacto h2,.renacli-institucional #informacion h2,.renacli-institucional #normativas h2 {font-weight:800;color:#123b60;letter-spacing:-.025em;}
+.renacli-institucional #informacion details {border-radius:13px;box-shadow:0 4px 16px #1a476b09;}
+.renacli-institucional #informacion summary:hover {background:#eaf6ff;}
+.renacli-institucional #normativas article {background:#f5faff;border-radius:12px;}
+.renacli-institucional #contacto input:focus,.renacli-institucional #contacto select:focus,.renacli-institucional #contacto textarea:focus {box-shadow:0 0 0 3px #9edbff60;}
+.renacli-institucional > footer {background:#0b2945;color:#eef6fd;border-top:4px solid #71bce9;margin-top:30px;--foreground:#f0f8ff;--muted-foreground:#c6dceb;--border:#ffffff22;}
+.renacli-institucional > footer > div {max-width:1320px;padding:38px clamp(20px,4.5vw,48px);}
+.renacli-institucional > footer a {color:#a5d9ff;}
+.renacli-institucional a:focus-visible,.renacli-institucional button:focus-visible {outline:3px solid #20a4eb;outline-offset:3px;}
+@media (max-width: 920px) {
+  .renacli-institucional .rnc-header-links {display:none;}
+  .renacli-institucional .rnc-portada-copy {width:64%;}
+  .renacli-institucional #verificar > div {grid-template-columns:1fr;}
+  .renacli-institucional #credencial > div {grid-template-columns:58px 1fr;}
+  .renacli-institucional #credencial a {grid-column:2;grid-row:auto;width:fit-content;margin-top:10px;}
+  .renacli-institucional #credencial p:last-of-type {grid-column:2;}
 }
-.renacli-institucional #verificar > div > div:first-child > div:first-child {
-  border-top: 4px solid #63b1dd;
-  box-shadow: 0 12px 32px #143f6320;
-  border-radius: 16px;
+@media (max-width: 640px) {
+  .renacli-institucional > header > div:first-child {padding:13px 18px;}
+  .renacli-institucional .rnc-portada {display:flex;flex-direction:column;min-height:0;}
+  .renacli-institucional .rnc-portada-media {position:relative;width:100%;height:230px;z-index:auto;order:2;}
+  .renacli-institucional .rnc-portada-media img {object-position:60% 41%;}
+  .renacli-institucional .rnc-portada-media::after {background:linear-gradient(0deg,#091f3918,#091f3900 68%,#091f39 100%);}
+  .renacli-institucional .rnc-portada-inner {min-height:0;padding:32px 22px 10px; order:1;}
+  .renacli-institucional .rnc-portada-copy {width:100%;}
+  .renacli-institucional .rnc-identidad-pais {margin-bottom:22px;gap:8px;font-size:12px;}
+  .renacli-institucional .rnc-identidad-pais img {width:49px;}
+  .renacli-institucional .rnc-portada-eyebrow {font-size:11px;letter-spacing:.1em;}
+  .renacli-institucional .rnc-portada h1 {font-size:clamp(2.65rem,10vw,3.55rem);}
+  .renacli-institucional .rnc-portada-description {font-size:1rem;margin-top:13px;}
+  .renacli-institucional .rnc-portada-actions {margin-top:21px;gap:10px;}
+  .renacli-institucional .rnc-cta-main,.renacli-institucional .rnc-cta-secondary {width:100%;padding:12px;min-height:49px;}
+  .renacli-institucional .rnc-public-accesos > div {padding-top:22px;padding-bottom:23px;}
+  .renacli-institucional .rnc-public-accesos .grid > a {min-height:100px;padding:13px;gap:8px;}
+  .renacli-institucional .rnc-public-accesos .grid > a > svg {width:34px;height:34px;}
+  .renacli-institucional .rnc-public-garantias > div {padding:21px;}
+  .renacli-institucional #verificar > div {gap:17px;}
+  .renacli-institucional #verificar > div > div:first-child > div:first-child,.renacli-institucional #autenticidad {padding:19px;}
+  .renacli-institucional #credencial {padding:20px;}
+  .renacli-institucional #credencial > div {display:flex;flex-direction:column;text-align:center;align-items:center;gap:10px;}
+  .renacli-institucional #credencial a {width:100%;white-space:normal;}
 }
-.renacli-institucional .rnc-public-info .grid > div,
-.renacli-institucional #informacion details,
-.renacli-institucional #normativas > div {
-  box-shadow: 0 4px 16px #224c6e0a;
-}
-.renacli-institucional .rnc-public-info .grid > div {border-top: 3px solid #90c8e8;}
-.renacli-institucional #normativas article {background: #f7fbff;}
-.renacli-institucional > footer {background: #e5eff7; border-top: 3px solid #73b9e1;}
-@media (max-width: 700px) {
-  .renacli-institucional .rnc-hero-inner {display: flex; flex-direction: column;}
-  .renacli-institucional .rnc-hero-argentina {
-    order: 1; align-self: flex-start; margin-top: 18px; padding: 10px 13px; gap: 11px;
-  }
-  .renacli-institucional .rnc-flag {width: 62px;}
-  .renacli-institucional .rnc-flag > span {font-size: 14px;}
-  .renacli-institucional .rnc-argentina-name {font-size: .95rem;}
-  .renacli-institucional .rnc-argentina-detail {max-width: none; font-size: .72rem;}
+@media(prefers-reduced-motion:reduce){
+ .renacli-institucional .rnc-cta-main,.renacli-institucional .rnc-cta-secondary,.renacli-institucional .rnc-public-accesos .grid>a {transition:none;}
+ .renacli-institucional .rnc-cta-main:hover,.renacli-institucional .rnc-public-accesos .grid>a:hover {transform:none;}
 }

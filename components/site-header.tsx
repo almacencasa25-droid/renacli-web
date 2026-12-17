@@ -5,7 +5,7 @@ import { Menu, X } from "lucide-react"
 import { useState } from "react"
 import LogoRenacli from "./logo-renacli"
 
-export function SiteHeader() {
+export function SiteHeader({ institucional = false }: { institucional?: boolean } = {}) {
   const [menuAbierto, setMenuAbierto] =
     useState(false)
 
@@ -24,6 +24,7 @@ export function SiteHeader() {
           <LogoRenacli />
         </Link>
 
+        {institucional && <nav className="rnc-header-links" aria-label="Accesos principales"><a href="#verificar">Verificar matrícula</a><a href="#credencial">Credencial digital</a><Link href="/tramite">Trámites</Link><a href="#contacto">Contacto</a></nav>}
         <button
           type="button"
           onClick={() =>
