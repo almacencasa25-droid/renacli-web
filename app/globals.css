@@ -170,3 +170,116 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Portada institucional optativa. Ninguna regla afecta el estilo clásico ni
+   las rutas de credenciales, trámites, garantías o administración. */
+.renacli-institucional {
+  --background: #f4f8fb;
+  --secondary: #eaf3fa;
+  --muted: #e9f0f6;
+  --foreground: #132c47;
+  --muted-foreground: #4c647b;
+  --primary: #104773;
+  --primary-foreground: #fff;
+  --border: #d4e2ee;
+  --input: #ccdae7;
+  --ring: #2686b6;
+  --accent: #65b8e1;
+  --accent-foreground: #0b3153;
+}
+.renacli-institucional > header {
+  /* El logotipo y su URL permanecen exactamente iguales. */
+  background: #104773;
+  box-shadow: 0 4px 18px #133c6220;
+}
+.renacli-institucional > header > div:last-child {
+  height: 5px;
+  background: linear-gradient(90deg, #77bfe8 0%, #77bfe8 38%, #fff 49%, #fff 51%, #77bfe8 62%, #2586ba 100%);
+}
+.renacli-institucional .rnc-public-hero {
+  background: radial-gradient(ellipse at 92% 20%, #deeffb 0, transparent 52%), linear-gradient(115deg, #f9fcff, #edf5fc 65%, #e0eff9);
+  border-bottom: 1px solid #cedfec;
+}
+.renacli-institucional .rnc-hero-inner {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: clamp(20px, 5vw, 66px);
+  padding-top: clamp(32px, 5vw, 58px);
+  padding-bottom: clamp(32px, 5vw, 58px);
+}
+.renacli-institucional .rnc-hero-inner > p,
+.renacli-institucional .rnc-hero-inner > h1 {grid-column: 1;}
+.renacli-institucional .rnc-hero-inner > p:first-of-type {color: #245d85; letter-spacing: .12em;}
+.renacli-institucional .rnc-hero-inner > h1 {
+  color: #10395d;
+  font-size: clamp(1.9rem, 3.75vw, 2.9rem);
+  line-height: 1.12;
+  letter-spacing: -.025em;
+}
+.renacli-institucional .rnc-hero-argentina {
+  grid-column: 2; grid-row: 1 / span 3;
+  align-self: center;
+  display: flex; align-items: center; gap: 15px;
+  padding: 18px 22px;
+  border: 1px solid #c7deee;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 8px 28px #183a5810;
+}
+.renacli-institucional .rnc-flag {
+  position: relative; flex: none;
+  display: grid; place-items: center;
+  width: 91px; aspect-ratio: 1.6;
+  border-radius: 5px; overflow: hidden;
+  background: linear-gradient(105deg, #ffffff24, #082d4930 45%, #ffffff30 75%, #082d4915), linear-gradient(to bottom, #74bce5 0 33.333%, white 33.333% 66.666%, #74bce5 66.666% 100%);
+  box-shadow: 0 3px 7px #123d5a26;
+  outline: 1px solid #b9d1df;
+}
+.renacli-institucional .rnc-flag > span {color: #bb841c; font-family: Arial, sans-serif; font-size: 20px; line-height: 1; text-shadow: 0 1px 0 #ffe8a8;}
+.renacli-institucional .rnc-argentina-name {font-size: 1.13rem; font-weight: 800; color: #133e65; line-height: 1.25;}
+.renacli-institucional .rnc-argentina-detail {margin-top: 4px; font-size: .74rem; font-weight: 600; color: #536d83; max-width: 145px; line-height: 1.5;}
+.renacli-institucional .rnc-public-garantias > div {
+  background: linear-gradient(112deg,#173b65,#155985);
+  border-color: #1b527d;
+  border-radius: 16px;
+  box-shadow: 0 8px 24px #0b365b1a;
+}
+.renacli-institucional .rnc-public-accesos {background: transparent;}
+.renacli-institucional .rnc-public-accesos .grid > a {
+  border-color: #d5e4ef;
+  box-shadow: 0 3px 12px #1b496a09;
+  padding-top: 15px; padding-bottom: 15px;
+}
+.renacli-institucional .rnc-public-accesos .grid > a > svg {
+  background: #e4f1fa; border-radius: 9px; padding: 7px;
+  width: 36px; height: 36px; color: #135b88;
+}
+.renacli-institucional .rnc-public-accesos .grid > a:hover {
+  background: #e9f5fc; border-color: #67afd5;
+  box-shadow: 0 5px 18px #174a681a;
+}
+.renacli-institucional #verificar > div > div:first-child > div:first-child {
+  border-top: 4px solid #63b1dd;
+  box-shadow: 0 12px 32px #143f6320;
+  border-radius: 16px;
+}
+.renacli-institucional .rnc-public-info .grid > div,
+.renacli-institucional #informacion details,
+.renacli-institucional #normativas > div {
+  box-shadow: 0 4px 16px #224c6e0a;
+}
+.renacli-institucional .rnc-public-info .grid > div {border-top: 3px solid #90c8e8;}
+.renacli-institucional #normativas article {background: #f7fbff;}
+.renacli-institucional > footer {background: #e5eff7; border-top: 3px solid #73b9e1;}
+@media (max-width: 700px) {
+  .renacli-institucional .rnc-hero-inner {display: flex; flex-direction: column;}
+  .renacli-institucional .rnc-hero-argentina {
+    order: 1; align-self: flex-start; margin-top: 18px; padding: 10px 13px; gap: 11px;
+  }
+  .renacli-institucional .rnc-flag {width: 62px;}
+  .renacli-institucional .rnc-flag > span {font-size: 14px;}
+  .renacli-institucional .rnc-argentina-name {font-size: .95rem;}
+  .renacli-institucional .rnc-argentina-detail {max-width: none; font-size: .72rem;}
+}

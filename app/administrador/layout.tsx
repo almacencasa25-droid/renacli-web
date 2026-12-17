@@ -11,7 +11,7 @@ export default async function AdministradorLayout({children}:{children:ReactNode
   const esperado=Buffer.from(createHash("sha256").update(password||"").digest("hex"))
   const recibido=Buffer.from(token)
   const autorizado=!!password&&recibido.length===esperado.length&&timingSafeEqual(recibido,esperado)
-  return <>{autorizado&&<><div style={{padding:"0 12px"}}><Suspense fallback={<p style={{fontSize:12}}>Consultando vencimiento del dominio…</p>}><AvisoDominio/></Suspense></div><Suspense fallback={null}><SolapasAdmin/></Suspense></>}{children}{autorizado&&<Suspense fallback={null}><BancoContextualAdmin omitirPendientes/></Suspense>}</>
+  return <>{autorizado&&<><div style={{padding:"0 12px"}}><Suspense fallback={<p style={{fontSize:12}}>Consultando vencimiento del dominio…</p>}><AvisoDominio/></Suspense></div><Suspense fallback={null}><SolapasAdmin/></Suspense><div className="mx-auto flex max-w-[1600px] justify-end px-4 py-2 print:hidden"><a href="/administrador/apariencia" className="rounded-lg border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-bold text-[#1b3a6b] hover:bg-blue-100">Diseño web · Deshacer cambios</a></div></>}{children}{autorizado&&<Suspense fallback={null}><BancoContextualAdmin omitirPendientes/></Suspense>}</>
 }
 
 type EventoDominio = { eventAction?: string; eventDate?: string }
