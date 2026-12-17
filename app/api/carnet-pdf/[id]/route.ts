@@ -432,11 +432,11 @@ export async function GET(
     const codigoDocumento = vistaPrevia ? "VISTA PREVIA - SIN VALIDEZ" : `RPDF-${firmaCompleta.slice(0, 16)}`
 
     /*
-      El QR del PDF verifica ESTE documento específico.
-      Desde esa página también se puede consultar
-      la vigencia actual de la matrícula.
+      El QR frontal M abre la ficha de la matrícula mediante el código
+      histórico asociado a esta emisión. La ficha conserva un enlace a
+      la verificación independiente del documento PDF.
     */
-    const urlVerificacionDocumento =
+    const urlVerificacionMatricula =
       vistaPrevia
         ? `${baseUrl}/matriculado/${encodeURIComponent(matriculado.numero_matricula)}`
         : `https://www.renacli.com.ar/c/${encodeURIComponent(codigoDocumento)}`
@@ -698,7 +698,7 @@ export async function GET(
     linea(page,nombreCategoria,379,455,29,337,blanco,true,"center")
     bloque(page,"ESP. "+(matriculado.especialidad||"Climatización y refrigeración"),285,476,445,48,23,2)
 
-    await qrMarcado(page,urlVerificacionDocumento,"M",753,204,236)
+    await qrMarcado(page,urlVerificacionMatricula,"M",753,204,236)
     linea(page,"VERIFICAR",762,471,28,221,blanco,true,"center")
     linea(page,"MATRÍCULA",762,501,28,221,blanco,true,"center")
 

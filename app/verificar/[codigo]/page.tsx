@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 import { createClient } from "@supabase/supabase-js"
 import { Star } from "lucide-react"
 import { SiteFooter } from "@/components/site-footer"
@@ -284,13 +284,42 @@ export default async function VerificarCodigoPage({
   const supabase =
     obtenerSupabaseAdmin()
 
+  // El código RPDF del QR frontal identifica una emisión concreta. Se usa
+  // su código histórico, nunca una búsqueda por el número reutilizable.
+  // Así los carnets ya impresos muestran al titular correcto y no se
+  // confunden con una nueva asignación de la misma matrícula.
+  let documentoImpreso: {
+    codigo_documento: string
+    numero_matricula: string
+    codigo_qr: string | null
+    activo: boolean
+  } | null = null
+  let codigoCredencial = codigoLimpio
+  if (/^RPDF-[A-F0-9]{16}$/.test(codigoLimpio)) {
+    const { data: documento, error: errorDocumento } = await supabase
+      .from("documentos_pdf_renacli")
+      .select("codigo_documento, numero_matricula, codigo_qr, activo")
+      .eq("codigo_documento", codigoLimpio)
+      .maybeSingle()
+
+    // Los códigos de certificados u otros documentos no se convierten
+    // en una acreditación por el solo hecho de usar el prefijo RPDF.
+    if (errorDocumento || !documento?.codigo_qr ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(documento.codigo_qr)) {
+      redirect("/verificar-documento/" + encodeURIComponent(codigoLimpio))
+    }
+
+    documentoImpreso = documento
+    codigoCredencial = documento.codigo_qr
+  }
+
   const {
     data,
     error,
   } = await supabase.rpc(
     "verificar_credencial_qr",
     {
-      p_codigo: codigoLimpio,
+      p_codigo: codigoCredencial,
     }
   )
 
@@ -299,11 +328,18 @@ export default async function VerificarCodigoPage({
     !data ||
     data.length === 0
   ) {
+    if (documentoImpreso) {
+      redirect("/verificar-documento/" + encodeURIComponent(documentoImpreso.codigo_documento))
+    }
     notFound()
   }
 
   const credencial =
     data[0] as CredencialQr
+
+  if (documentoImpreso && credencial.numero_matricula !== documentoImpreso.numero_matricula) {
+    redirect("/verificar-documento/" + encodeURIComponent(documentoImpreso.codigo_documento))
+  }
 
   const reputacion = await obtenerReputacionQr(
     supabase,
@@ -359,14 +395,13 @@ export default async function VerificarCodigoPage({
             </p>
 
             <h1 className="mt-2 text-3xl font-bold text-foreground">
-              Verificación de credencial
+              {documentoImpreso ? "Ficha del matriculado" : "Verificación de credencial"}
             </h1>
 
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              Esta página fue abierta
-              mediante el código único
-              de verificación de una
-              acreditación RENACLI.
+              {documentoImpreso
+                ? "Consulta del estado actual de la matrícula asociada a esta credencial RENACLI."
+                : "Esta página fue abierta mediante el código único de verificación de una acreditación RENACLI."}
             </p>
           </div>
         </section>
@@ -642,6 +677,16 @@ export default async function VerificarCodigoPage({
               </div>
             ) : null}
           </div>
+
+          {documentoImpreso && (
+            <aside className={`mt-5 rounded-xl border p-4 text-sm ${documentoImpreso.activo ? "border-border bg-card text-foreground" : "border-red-200 bg-red-50 text-red-900"}`}>
+              {!documentoImpreso.activo && (
+                <p className="mb-2 font-bold">Esta emisión de la credencial ya no está activa. El estado de la matrícula no certifica la validez de esta credencial anterior.</p>
+              )}
+              <p>Esta consulta verifica la inscripción del matriculado. Para verificar la autenticidad y el estado de la credencial PDF, consultá su registro documental.</p>
+              <a className="mt-3 inline-block font-semibold underline" href={`/verificar-documento/${encodeURIComponent(documentoImpreso.codigo_documento)}`}>Verificar documento de esta credencial</a>
+            </aside>
+          )}
 
           <aside className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
             <strong>Verificación antifraude:</strong> un QR auténtico puede copiarse a otra credencial. Compará matrícula, identidad y vigencia con esta página oficial. No aceptes discrepancias ni compartas claves de validación. <a className="font-semibold underline" href="/#contacto">Informar una irregularidad a RENACLI.</a>
