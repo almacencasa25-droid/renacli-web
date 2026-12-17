@@ -13,6 +13,7 @@ import {
   Search,
   Mail,
   Info,
+  BookOpen,
 } from "lucide-react"
 import { SiteFooter } from "@/components/site-footer"
 import { SiteHeader } from "@/components/site-header"
@@ -153,7 +154,7 @@ export default function Home() {
               Accesos rápidos
             </p>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               <a
                 href="#verificar"
                 className="flex min-h-[78px] flex-col items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 py-3 text-center transition hover:border-primary/40 hover:bg-primary/5"
@@ -227,6 +228,13 @@ export default function Home() {
                 <span className="text-sm font-semibold text-foreground">
                   Información
                 </span>
+              </a>
+              <a
+                href="#normativas"
+                className="flex min-h-[78px] flex-col items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 py-3 text-center transition hover:border-primary/40 hover:bg-primary/5"
+              >
+                <BookOpen className="size-5 text-primary" aria-hidden="true" strokeWidth={1.75} />
+                <span className="text-sm font-semibold text-foreground">Normativas técnicas</span>
               </a>
             </div>
           </div>
@@ -436,6 +444,86 @@ export default function Home() {
             >
               Ver Reglamento General RENACLI
             </Link>
+          </div>
+        </section>
+        {/* REFERENCIAS NORMATIVAS */}
+        <section id="normativas" aria-labelledby="titulo-normativas" className="mx-auto max-w-5xl scroll-mt-24 px-4 pb-12 sm:px-6 sm:pb-16">
+          <div className="rounded-2xl border border-border bg-card p-5 sm:p-8">
+            <div className="flex items-center gap-3">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <BookOpen className="size-6" aria-hidden="true" />
+              </span>
+              <h2 id="titulo-normativas" className="text-xl font-bold text-foreground sm:text-2xl">
+                Normativas técnicas y buenas prácticas profesionales
+              </h2>
+            </div>
+            <p className="mt-4 text-sm leading-relaxed text-muted-foreground sm:text-base">
+              RENACLI promueve la profesionalización de los técnicos en climatización y refrigeración, con criterios propios de evaluación y un enfoque orientado a la seguridad, la calidad y el cuidado ambiental. Las normas IRAM e ISO constituyen fuentes de referencia para el desarrollo y la actualización progresiva de nuestros criterios técnicos e institucionales.
+            </p>
+            <h3 className="mt-6 text-base font-bold text-foreground">Referencias técnicas del sector</h3>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {[
+                {
+                  codigo: "IRAM 62406:2019",
+                  titulo: "Eficiencia energética de acondicionadores de aire",
+                  texto: "Referencia para conocer el desempeño energético y el etiquetado de los equipos comprendidos en su alcance. Edición citada en normativa argentina.",
+                  url: "https://www.argentina.gob.ar/normativa/nacional/resoluci%C3%B3n-814-2013-221800/actualizacion",
+                  fuente: "Consultar normativa argentina",
+                },
+                {
+                  codigo: "IRAM 2092-2-40",
+                  titulo: "Seguridad de equipos eléctricos",
+                  texto: "Referencia de seguridad de producto para bombas de calor, acondicionadores de aire y deshumidificadores, citada en la reglamentación argentina.",
+                  url: "https://www.argentina.gob.ar/normativa/410052_res16-2_pdf/archivo#page=8",
+                  fuente: "Consultar referencia reglamentaria",
+                },
+                {
+                  codigo: "ISO 5149-2 y 5149-3:2026",
+                  titulo: "Seguridad de sistemas de refrigeración",
+                  texto: "Referencias relativas al diseño, construcción, ensayos, documentación y condiciones de los lugares de instalación de los sistemas comprendidos.",
+                  url: "https://www.iso.org/standard/86071.html",
+                  fuente: "Consultar ISO 5149-2",
+                  extraUrl: "https://www.iso.org/standard/86072.html",
+                  extraFuente: "Consultar ISO 5149-3",
+                },
+                {
+                  codigo: "ISO 817:2024",
+                  titulo: "Identificación y clasificación de refrigerantes",
+                  texto: "Referencia para identificar refrigerantes y conocer su clasificación de seguridad según toxicidad e inflamabilidad.",
+                  url: "https://www.iso.org/standard/83452.html",
+                  fuente: "Consultar norma ISO",
+                },
+              ].map((norma) => (
+                <article key={norma.codigo} className="rounded-xl border border-border bg-background p-4">
+                  <p className="text-xs font-bold text-primary">{norma.codigo}</p>
+                  <h4 className="mt-1 font-semibold text-foreground">{norma.titulo}</h4>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{norma.texto}</p>
+                  <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
+                    <a href={norma.url} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-primary underline underline-offset-4">{norma.fuente}</a>
+                    {norma.extraUrl && <a href={norma.extraUrl} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-primary underline underline-offset-4">{norma.extraFuente}</a>}
+                  </div>
+                </article>
+              ))}
+            </div>
+            <h3 className="mt-6 text-base font-bold text-foreground">Referencias para el desarrollo institucional</h3>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <article className="rounded-xl border border-border bg-background p-4">
+                <p className="text-xs font-bold text-primary">ISO 9001:2026</p>
+                <h4 className="mt-1 font-semibold text-foreground">Gestión de la calidad</h4>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Referencia para estudiar la mejora de procesos, documentación, atención de consultas y seguimiento de la calidad institucional.</p>
+                <a href="https://www.iso.org/9001-2026" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm font-semibold text-primary underline underline-offset-4">Consultar ISO</a>
+              </article>
+              <article className="rounded-xl border border-border bg-background p-4">
+                <p className="text-xs font-bold text-primary">ISO/IEC 17024:2026</p>
+                <h4 className="mt-1 font-semibold text-foreground">Evaluación de competencias de personas</h4>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Referencia para estudiar los requisitos de los organismos que certifican personas y orientar el desarrollo de procesos imparciales y consistentes.</p>
+                <a href="https://www.iso.org/standard/17024" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm font-semibold text-primary underline underline-offset-4">Consultar ISO</a>
+              </article>
+            </div>
+            <div className="mt-6 rounded-lg border border-border bg-muted/50 p-4 text-sm leading-relaxed text-muted-foreground">
+              <p><strong className="text-foreground">Alcance de las referencias:</strong> esta selección es informativa y no constituye una declaración de conformidad, certificación, acreditación ni aval de IRAM o ISO. La matrícula RENACLI es una acreditación privada y no sustituye habilitaciones exigidas por las autoridades competentes. Para cada trabajo deben considerarse la edición vigente, el alcance de la norma, las instrucciones del fabricante y las exigencias legales aplicables.</p>
+              <p className="mt-3">Consultá las ediciones de las normas nacionales en el <a href="https://www.iram.org.ar/busqueda-avanzada-de-normas-iram/" target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">buscador oficial de IRAM</a>. Referencias públicas revisadas: 16/12/2026.</p>
+            </div>
           </div>
         </section>
       </main>
