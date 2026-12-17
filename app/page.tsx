@@ -15,6 +15,7 @@ import {
   Mail,
   Info,
   BookOpen,
+  ArrowRight,
 } from "lucide-react"
 import { SiteFooter } from "@/components/site-footer"
 import { SiteHeader } from "@/components/site-header"
@@ -115,34 +116,10 @@ async function consultarDocumento(formData: FormData) {
 export const dynamic = "force-dynamic"
 
 export default async function Home() {
-  const institucional = await leerDisenoPublico() === "institucional"
-  return (
-    <div className={`flex min-h-dvh flex-col bg-background${institucional ? " renacli-institucional" : ""}`}>
-
-      <SiteHeader />
-      <NovedadesPopup destino="web" />
-
-      <main className="flex-1">
-        {/* ENCABEZADO */}
-        <section className="rnc-public-hero border-b border-border bg-secondary/40">
-          <div className="rnc-hero-inner mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
-            {institucional ? <div className="rnc-hero-argentina"><div className="rnc-flag" role="img" aria-label="Bandera argentina"><span aria-hidden="true">☀</span></div><div><p className="rnc-argentina-name">Argentina</p><p className="rnc-argentina-detail">Climatización y refrigeración</p></div></div> : null}
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Consulta pública de matrículas
-            </p>
-
-            <h1 className="mt-2 text-3xl font-bold leading-tight text-foreground text-balance sm:text-4xl">
-              Verificación de Matrícula
-            </h1>
-
-            <p className="mt-3 max-w-xl text-base leading-relaxed text-muted-foreground text-pretty sm:text-lg">
-              Consulte el estado de un técnico matriculado.
-            </p>
-          </div>
-        </section>
-
-        {/* SECTOR PARA MATRICULADOS */}
-        <section className="rnc-public-garantias mx-auto max-w-5xl px-4 pt-6 sm:px-6">
+  const tema = await leerDisenoPublico()
+  const institucional = tema === "institucional" || (tema === null && process.env.VERCEL_ENV === "preview")
+  const garantias = (
+    <section className="rnc-public-garantias mx-auto max-w-5xl px-4 pt-6 sm:px-6">
           <div className="flex flex-col gap-4 rounded-2xl border border-[#1b3a6b]/20 bg-[#1b3a6b] p-5 text-white shadow-sm sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-blue-200">Exclusivo para matriculados vigentes</p>
@@ -152,9 +129,9 @@ export default async function Home() {
             <Link href="/garantias" className="shrink-0 rounded-xl bg-white px-5 py-3 text-center text-sm font-bold text-[#1b3a6b] hover:bg-blue-50">Ingresar al sector de garantías</Link>
           </div>
         </section>
-
-        {/* ACCESOS RÁPIDOS */}
-        <section className="rnc-public-accesos border-b border-border bg-background">
+  )
+  const accesos = (
+    <section className="rnc-public-accesos border-b border-border bg-background">
           <div className="mx-auto max-w-5xl px-4 py-5 sm:px-6">
             <p className="mb-3 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Accesos rápidos
@@ -245,6 +222,59 @@ export default async function Home() {
             </div>
           </div>
         </section>
+  )
+  return (
+    <div className={`flex min-h-dvh flex-col bg-background${institucional ? " renacli-institucional" : ""}`}>
+
+      <SiteHeader institucional={institucional} />
+      <NovedadesPopup destino="web" />
+
+      <main className="flex-1">
+        {/* ENCABEZADO */}
+        {institucional ? (
+          <section className="rnc-portada" aria-labelledby="rnc-titulo">
+            <div className="rnc-portada-media">
+              <img src="/identidad/hero-tecnicos.webp" width={1400} height={933} fetchPriority="high" alt="Imagen ilustrativa de técnicos trabajando en una instalación de climatización" />
+            </div>
+            <div className="rnc-portada-inner">
+              <div className="rnc-portada-copy">
+                <div className="rnc-identidad-pais">
+                  <img src="/identidad/bandera-argentina.png" width={58} height={36} alt="Bandera argentina" />
+                  <span>Argentina</span>
+                  <span className="rnc-identidad-separador" aria-hidden="true">·</span>
+                  <span>Registro privado de técnicos</span>
+                </div>
+                <p className="rnc-portada-eyebrow">Consulta pública de matrículas</p>
+                <h1 id="rnc-titulo">Verificación <span>de Matrícula</span></h1>
+                <p className="rnc-portada-description">Consulte el estado de un técnico matriculado en climatización y refrigeración.</p>
+                <div className="rnc-portada-actions">
+                  <a href="#verificar" className="rnc-cta-main"><Search size={21} aria-hidden="true"/> Verificar matrícula <ArrowRight size={19} aria-hidden="true"/></a>
+                  <Link href="/tramite" className="rnc-cta-secondary">Consultar trámite <ArrowRight size={18} aria-hidden="true"/></Link>
+                </div>
+              </div>
+            </div>
+            <span className="rnc-portada-acento" aria-hidden="true" />
+          </section>
+        ) : (
+        <section className="rnc-public-hero border-b border-border bg-secondary/40">
+          <div className="rnc-hero-inner mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Consulta pública de matrículas
+            </p>
+
+            <h1 className="mt-2 text-3xl font-bold leading-tight text-foreground text-balance sm:text-4xl">
+              Verificación de Matrícula
+            </h1>
+
+            <p className="mt-3 max-w-xl text-base leading-relaxed text-muted-foreground text-pretty sm:text-lg">
+              Consulte el estado de un técnico matriculado.
+            </p>
+          </div>
+        </section>
+        )}
+        
+        {/* Los accesos y las garantías mantienen sus enlaces y su contenido. */}
+        {institucional ? <>{accesos}{garantias}</> : <>{garantias}{accesos}</>}
 
         {/* VERIFICADOR */}
         <section
