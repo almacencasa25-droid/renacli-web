@@ -24,7 +24,7 @@ export function SiteHeader({ institucional = false }: { institucional?: boolean 
           <LogoRenacli />
         </Link>
 
-        {institucional && <nav className="rnc-header-links" aria-label="Accesos principales"><a href="#verificar">Verificar matrícula</a><a href="#credencial">Credencial digital</a><Link href="/tramite">Trámites</Link><a href="#contacto">Contacto</a></nav>}
+        {institucional && <nav className="rnc-header-links" aria-label="Accesos principales"><a href="#verificar">Verificar matrícula</a><a href="#credencial">Credencial digital</a><Link href="/tramite">Trámites</Link><Link href="/#convenios" className="hidden lg:inline">Convenios</Link><a href="#contacto">Contacto</a></nav>}
         <button
           type="button"
           onClick={() =>
@@ -71,6 +71,14 @@ export function SiteHeader({ institucional = false }: { institucional?: boolean 
 
           <Link href="/garantias" onClick={cerrarMenu} className="block border-b border-border bg-blue-50 px-5 py-4 text-sm font-bold text-[#1b3a6b] transition hover:bg-blue-100">
             Matriculados · Garantías de instalación
+          </Link>
+
+          <Link
+            href="/#convenios"
+            onClick={cerrarMenu}
+            className="block border-b border-border px-5 py-4 text-sm font-semibold transition hover:bg-muted"
+          >
+            Convenios y alianzas institucionales
           </Link>
 
           <Link

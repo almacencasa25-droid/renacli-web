@@ -19,6 +19,7 @@ import {
 } from "lucide-react"
 import { SiteFooter } from "@/components/site-footer"
 import { SiteHeader } from "@/components/site-header"
+import { ConveniosInstitucionales } from "@/components/convenios-institucionales"
 import { Verificador } from "@/components/verificador"
 import { FormularioContacto } from "@/components/formulario-contacto"
 import { WhatsAppFlotante } from "@/components/whatsapp-flotante"
@@ -387,6 +388,8 @@ export default async function Home() {
             </p>
           </div>
         </section>
+
+        <ConveniosInstitucionales />
 
         {/* FORMULARIO DE CONTACTO */}
         <FormularioContacto />
