@@ -11,7 +11,9 @@ export type Institucion = {
  actualizado_en: string
 }
 export function urlLogo(i: Pick<Institucion,"id"|"logo_ruta">) {
- return i.logo_ruta === "original:enfriar" ? "/identidad/enfriar-logo.jpg" : i.logo_ruta ? "/instituciones/logo?id="+encodeURIComponent(i.id) : ""
+ if (i.logo_ruta === "original:enfriar") return "/identidad/enfriar-logo.jpg"
+ if (i.logo_ruta === "original:academia-san-juan") return "/identidad/academia-san-juan-logo.webp"
+ return i.logo_ruta ? "/instituciones/logo?id="+encodeURIComponent(i.id) : ""
 }
 export function sitioValido(v: string) {
  if (!v) return ""
