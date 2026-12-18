@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { randomUUID } from "node:crypto"
 import { autorizadoEconomia, dbEconomia } from "../../economia"
+import { TABLA_INSTITUCIONES } from "@/lib/instituciones"
 export const runtime="nodejs"
 export const dynamic="force-dynamic"
 const BUCKET="renacli-planillas-instituciones",TABLE="renacli_planillas_institucionales"
@@ -14,7 +15,15 @@ export async function POST(req:NextRequest){
  if(!origin||!host||new URL(origin).host!==host)return new Response("Solicitud no autorizada",{status:403,headers:noCache})
  let form:FormData
  try{form=await req.formData()}catch{return volver(req,"archivo")}
- const tipo=String(form.get("tipo")||""),institucion=String(form.get("institucion")||"").trim(),observaciones=String(form.get("observaciones")||"").trim()
+ const tipo=String(form.get("tipo")||""),observaciones=String(form.get("observaciones")||"").trim()
+ let institucion=String(form.get("institucion")||"").trim(),institucionId:string|null=null
+ const seleccion=String(form.get("institucion_id")||"")
+ if(tipo==="recepcion"&&seleccion){
+  if(!UUID.test(seleccion))return volver(req,"datos")
+  const {data,error}=await dbEconomia().from(TABLA_INSTITUCIONES).select("id,nombre").eq("id",seleccion).maybeSingle()
+  if(error||!data)return volver(req,"datos")
+  institucion=data.nombre;institucionId=data.id
+ }
  if(tipo==="revisar"){
   const id=String(form.get("id")||"")
   if(!UUID.test(id)||form.get("confirmar")!=="on")return volver(req,"datos")
@@ -31,7 +40,7 @@ export async function POST(req:NextRequest){
  const db=dbEconomia()
  const subido=await db.storage.from(BUCKET).upload(ruta,bytes,{contentType:MIME,upsert:false,cacheControl:"0"})
  if(subido.error)return volver(req,"error")
- const guardado=await db.from(TABLE).insert({id,tipo,institucion:tipo==="plantilla"?"RENACLI":institucion,nombre_archivo:nombre,ruta,bytes:bytes.length,observaciones,estado:tipo==="plantilla"?"revisado":"pendiente"})
+ const guardado=await db.from(TABLE).insert({id,tipo,institucion:tipo==="plantilla"?"RENACLI":institucion,institucion_id:institucionId,nombre_archivo:nombre,ruta,bytes:bytes.length,observaciones,estado:tipo==="plantilla"?"revisado":"pendiente"})
  if(guardado.error){await db.storage.from(BUCKET).remove([ruta]);return volver(req,"error")}
  return volver(req,tipo==="plantilla"?"plantilla":"cargado")
 }

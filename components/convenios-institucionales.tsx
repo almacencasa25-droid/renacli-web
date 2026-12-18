@@ -1,18 +1,16 @@
 import { ArrowRight, BookOpen } from "lucide-react"
 
-const INSTITUCIONES = [
-  {
-    nombre: "ENFRI.AR Refrigeración",
-    logo: "/identidad/enfriar-logo.jpg",
-    logoAncho: 1227,
-    logoAlto: 545,
-    tipo: "Institución colaboradora",
-    descripcion: "Formación y capacitación técnica en refrigeración, aire acondicionado y climatización. Su colaboración con RENACLI busca impulsar la profesionalización del sector y facilitar el acceso a la acreditación de técnicos.",
-    sitio: "https://www.enfriar.com.ar/",
-  },
-]
+import { dbEconomia } from "@/app/administrador/economia"
+import { TABLA_INSTITUCIONES, urlLogo, sitioValido, type Institucion } from "@/lib/instituciones"
 
-export function ConveniosInstitucionales() {
+type Publica = Pick<Institucion,"id"|"nombre"|"logo_ruta"|"sitio"|"descripcion"|"provincia"|"localidad">
+export async function ConveniosInstitucionales() {
+  let instituciones: Publica[] = []
+  try {
+    const {data,error}=await dbEconomia().from(TABLA_INSTITUCIONES).select("id,nombre,logo_ruta,sitio,descripcion,provincia,localidad").eq("publicada",true).eq("estado","vigente").order("nombre").abortSignal(AbortSignal.timeout(2500))
+    if(!error) instituciones=(data||[]) as Publica[]
+  } catch { /* No bloquear la página pública ni publicar datos no confirmados. */ }
+
   return (
     <section id="convenios" aria-labelledby="titulo-convenios" className="mx-auto w-full max-w-5xl scroll-mt-24 px-4 py-8 sm:px-6 sm:py-10">
       <div className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-8">
@@ -27,28 +25,22 @@ export function ConveniosInstitucionales() {
         </p>
 
         <div className="mt-6 grid gap-4">
-          {INSTITUCIONES.map((institucion) => (
-            <article key={institucion.nombre} className="overflow-hidden rounded-2xl border border-border bg-background sm:grid sm:grid-cols-[minmax(0,35%)_1fr]">
+          {instituciones.map((institucion) => { const logo=urlLogo(institucion); const sitio=sitioValido(institucion.sitio); return (
+            <article key={institucion.id} className="overflow-hidden rounded-2xl border border-border bg-background sm:grid sm:grid-cols-[minmax(0,35%)_1fr]">
               <div className="flex min-h-36 items-center justify-center border-b border-border bg-white p-6 sm:border-b-0 sm:border-r sm:p-8">
-                <img
-                  src={institucion.logo}
-                  alt={institucion.nombre}
-                  width={institucion.logoAncho}
-                  height={institucion.logoAlto}
-                  loading="lazy"
-                  className="h-auto w-full max-w-[280px] object-contain"
-                />
+                {logo ? <img src={logo} alt={institucion.nombre} loading="lazy" className="max-h-36 h-auto w-full max-w-[280px] object-contain" /> : <BookOpen className="size-16 text-blue-800" aria-hidden="true" />}
               </div>
               <div className="p-5 sm:p-7">
-                <p className="text-xs font-bold uppercase tracking-wide text-primary">{institucion.tipo}</p>
+                <p className="text-xs font-bold uppercase tracking-wide text-primary">Institución colaboradora</p>
                 <h3 className="mt-2 text-xl font-bold text-foreground">{institucion.nombre}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-base">{institucion.descripcion}</p>
-                <a href={institucion.sitio} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-bold text-primary-foreground transition-opacity hover:opacity-90">
+                {[institucion.localidad,institucion.provincia].some(Boolean)&&<p className="mt-1 text-sm font-medium text-muted-foreground">{[institucion.localidad,institucion.provincia].filter(Boolean).join(", ")}</p>}
+                {institucion.descripcion&&<p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-base">{institucion.descripcion}</p>}
+                {sitio&&<a href={sitio} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-bold text-primary-foreground transition-opacity hover:opacity-90">
                   Visitar sitio web <ArrowRight className="size-4" aria-hidden="true" />
-                </a>
+                </a>}
               </div>
             </article>
-          ))}
+          )})}
         </div>
 
         <div className="mt-5 flex flex-col gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
