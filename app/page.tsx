@@ -247,9 +247,10 @@ export default async function Home() {
                 </div>
                 <p className="rnc-portada-eyebrow">Consulta pública de matrículas</p>
                 <h1 id="rnc-titulo">Verificación <span>de Matrícula</span></h1>
-                <p className="rnc-portada-description">Consulte el estado de un técnico matriculado en climatización y refrigeración.</p>
+                <p className="rnc-portada-description">Verificá el estado de un técnico o, si trabajás en climatización y refrigeración, consultá cómo obtener tu matrícula RENACLI.</p>
                 <div className="rnc-portada-actions">
-                  <a href="#verificar" className="rnc-cta-main"><Search size={21} aria-hidden="true"/> Verificar matrícula <ArrowRight size={19} aria-hidden="true"/></a>
+                  <a href="#contacto" className="rnc-cta-main"><UserPlus size={21} aria-hidden="true"/> Solicitá tu matrícula <ArrowRight size={19} aria-hidden="true"/></a>
+                  <a href="#verificar" className="rnc-cta-secondary"><Search size={21} aria-hidden="true"/> Verificar matrícula <ArrowRight size={19} aria-hidden="true"/></a>
                   <Link href="/tramite" className="rnc-cta-secondary">Consultar trámite <ArrowRight size={18} aria-hidden="true"/></Link>
                 </div>
               </div>
@@ -268,8 +269,12 @@ export default async function Home() {
             </h1>
 
             <p className="mt-3 max-w-xl text-base leading-relaxed text-muted-foreground text-pretty sm:text-lg">
-              Consulte el estado de un técnico matriculado.
+              Verificá el estado de un técnico o consultá cómo obtener tu matrícula RENACLI.
             </p>
+            <div className="mt-5 flex flex-wrap gap-3">
+              <a href="#contacto" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 font-bold text-primary-foreground hover:opacity-90"><UserPlus size={20} aria-hidden="true"/> Solicitá tu matrícula <ArrowRight size={18} aria-hidden="true"/></a>
+              <a href="#verificar" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-primary/30 bg-card px-5 py-3 font-bold text-primary hover:bg-primary/5"><Search size={20} aria-hidden="true"/> Verificar matrícula</a>
+            </div>
           </div>
         </section>
         )}
