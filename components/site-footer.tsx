@@ -34,7 +34,11 @@ function obtenerSupabasePublico() {
 function limpiarWhatsApp(
   valor: string
 ) {
-  return valor.replace(/\D/g, "")
+  let numero = valor.replace(/\D/g, "")
+  if (numero.startsWith("00")) numero = numero.slice(2)
+  if (numero.startsWith("0")) numero = numero.slice(1)
+  if (numero.length === 10) numero = `549${numero}`
+  return /^[1-9]\d{9,14}$/.test(numero) ? numero : ""
 }
 
 export async function SiteFooter() {
