@@ -8,6 +8,13 @@ import ClaveAppTecnico from "../../components/clave-app-tecnico"
 import EspecialidadesMatricula from "../../components/especialidades-matricula"
 
 const COOKIE_NAME = "renacli_admin_session"
+const SALUDO_NAVIDAD_2026_ID = "d0acc2c8-34fa-450c-8417-a09579862a67"
+
+function EstadoSaludoNavidad({fecha,error}:{fecha?:string;error:boolean}){
+ const leido=!!fecha
+ const texto=leido?"✓ Saludo navideño leído":error?"Lectura no disponible":"Saludo navideño sin confirmar"
+ return <span title={fecha?new Date(fecha).toLocaleString("es-AR",{timeZone:"America/Argentina/Buenos_Aires"}):texto} style={{display:"inline-block",fontSize:12,fontWeight:700,padding:"5px 9px",borderRadius:8,background:leido?"#dcfce7":"#f1f5f9",color:leido?"#166534":"#475569",border:"1px solid "+(leido?"#86efac":"#cbd5e1")}}>{texto}{fecha&&" · "+new Date(fecha).toLocaleDateString("es-AR",{timeZone:"America/Argentina/Buenos_Aires"})}</span>
+}
 
 type MatriculadoAdmin = {
   registro_provisorio?: boolean
@@ -2175,7 +2182,7 @@ export default async function AdministradorPage({
   )
 
   const matriculadosListado =
-    listado === "provisorias" ? provisorias : listado === "vigentes"
+    listado === "navidad" ? todosMatriculados.filter(m=>!!m.numero_matricula) : listado === "provisorias" ? provisorias : listado === "vigentes"
       ? vigentes
       : listado === "vencidas"
         ? vencidas
@@ -2188,6 +2195,14 @@ export default async function AdministradorPage({
               : []
 
   const visibles = Array.from(new Map([...resultados,...matriculadosListado].map(m=>[m.id,m])).values())
+  const lecturasNavidad = new Map<number,string>()
+  let errorLecturasNavidad=false
+  const idsLecturas=Array.from(new Set([...visibles.map(m=>m.id),...(matriculadoEditar?[matriculadoEditar.id]:[])]))
+  for(let i=0;i<idsLecturas.length;i+=100){
+    const {data,error}=await supabaseConfig.from("renacli_mensajes_leidos").select("matriculado_id,leido_en").eq("mensaje_id",SALUDO_NAVIDAD_2026_ID).in("matriculado_id",idsLecturas.slice(i,i+100))
+    if(error){errorLecturasNavidad=true;console.error("[RENACLI] Error consultando lectura del saludo",error.code);break}
+    for(const item of data||[])lecturasNavidad.set(item.matriculado_id,item.leido_en)
+  }
   const accesosPorMatriculado=new Map<number,{habilitada:boolean;dispositivo_vinculado_at:string|null}>()
   let errorAccesos=false
   for(let i=0;i<resultados.length;i+=100){
@@ -2216,7 +2231,7 @@ export default async function AdministradorPage({
   }
 
   const tituloListado =
-    listado === "provisorias" ? "Registros provisorios" : listado === "vigentes"
+    listado === "navidad" ? "Lectura del saludo de Navidad 2026" : listado === "provisorias" ? "Registros provisorios" : listado === "vigentes"
       ? "Matrículas vigentes"
       : listado === "vencidas"
         ? "Matrículas vencidas"
@@ -2813,6 +2828,7 @@ export default async function AdministradorPage({
                 <h3 className="text-xl font-bold text-blue-950">Editar matriculado</h3>
                 <p className="mt-1 text-lg font-semibold">{matriculadoEditar.apellido_nombre || "Sin nombre"}</p>
                 <p className="mt-1">Matrícula: <strong>{matriculadoEditar.numero_matricula || "Sin matrícula"}</strong> · {matriculadoEditar.registro_provisorio ? "Provisoria" : (matriculadoEditar.estado || "Sin estado")}</p>
+                {matriculadoEditar.numero_matricula&&<EstadoSaludoNavidad fecha={lecturasNavidad.get(matriculadoEditar.id)} error={errorLecturasNavidad}/>}
                 {matriculadoEditar.registro_provisorio&&matriculadoEditar.numero_matricula&&<a href={"/administrador/pendientes?id="+matriculadoEditar.id+"#liberar-matricula"} className="mt-3 inline-block rounded-lg bg-red-800 px-4 py-2 font-bold text-white hover:bg-red-900">Liberar matrícula</a>}
                 <div className="mt-4 rounded-lg border border-blue-200 bg-white p-3">
                   <h4 className="mb-1 font-bold text-blue-950">Credencial y documentos</h4>
@@ -3389,7 +3405,7 @@ export default async function AdministradorPage({
                     }}
                   >
                     <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:16,flexWrap:"wrap"}}>
-                      <div><h3>{matriculado.apellido_nombre}</h3><p><strong>{matriculado.numero_matricula||"SIN MATRÍCULA"}</strong></p></div>
+                      <div><h3>{matriculado.apellido_nombre}</h3><p><strong>{matriculado.numero_matricula||"SIN MATRÍCULA"}</strong></p>{matriculado.numero_matricula&&<EstadoSaludoNavidad fecha={lecturasNavidad.get(matriculado.id)} error={errorLecturasNavidad}/>}</div>
                       <EstadoPagoMatriculado m={matriculado} pago={pagosPorMatriculado.get(matriculado.id)} error={errorPagos} q={terminoBusqueda}/>
                     </div>
 
@@ -4613,6 +4629,7 @@ export default async function AdministradorPage({
                     >
                       Buscar matriculado
                     </a>
+                    <a href="/administrador?listado=navidad" style={{...botonBlanco,border:"1px solid #166534",color:"#166534"}}>✓ Lecturas saludo de Navidad</a>
 
                   </div>
                 </div>
@@ -4766,6 +4783,7 @@ export default async function AdministradorPage({
                   </a>
                 </div>
 
+                {listado==="navidad"&&<p role="status" style={{fontWeight:700,color:"#166534"}}>{errorLecturasNavidad?"No se pudieron consultar todas las confirmaciones. Actualizá el listado.":`${matriculadosListado.filter(m=>lecturasNavidad.has(m.id)).length} de ${matriculadosListado.length} matriculados confirmaron el saludo.`}</p>}
                 {matriculadosListado.length === 0 ? (
                   <p style={{ marginTop: "22px" }}>
                     No hay registros en este listado.
@@ -4782,7 +4800,7 @@ export default async function AdministradorPage({
                         }}
                       >
                         <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:14,flexWrap:"wrap"}}>
-                          <strong>{m.apellido_nombre||"Sin nombre"}</strong>
+                          <div><strong>{m.apellido_nombre||"Sin nombre"}</strong>{m.numero_matricula&&<div style={{marginTop:6}}><EstadoSaludoNavidad fecha={lecturasNavidad.get(m.id)} error={errorLecturasNavidad}/></div>}</div>
                           <EstadoPagoMatriculado m={m} pago={pagosPorMatriculado.get(m.id)} error={errorPagos} listado={listado}/>
                         </div>
                         <div
