@@ -80,7 +80,7 @@ Ingresá ambos datos respetando mayúsculas y minúsculas. El código es persona
 Podés generar garantías de instalaciones, digitales con firma del técnico y cliente en pantalla, o para imprimir.
 Ingresá con matrícula y DNI en https://www.renacli.com.ar/garantias
 Podés usarla en la web o instalarla. Es opcional.'),
-('cuando-pagar','Pagos y aranceles','Cuándo se abona','Primero gestionamos tu registro y te proporcionamos los datos de vinculación. Una vez que puedas visualizar la credencial, te indicaremos cómo abonar. El plazo informado para regularizar el pago es de 24 horas. La matrícula puede suspenderse si no se acredita el pago.'),
+('cuando-pagar','Pagos y aranceles','Cuándo se abona','Primero gestionamos tu registro y te proporcionamos los datos de vinculación. Una vez que puedas visualizar la credencial, te indicaremos cómo abonar. Para las nuevas altas provisorias, tenés un máximo de 3 horas desde la generación de la solicitud para abonar e informar el pago. Si no se registra el pago o su aviso en ese plazo, el acceso se deshabilitará y el teléfono será desvinculado.'),
 ('pendiente','Pagos y aranceles','Pago pendiente','Hola, te contactamos desde RENACLI porque el pago de tu matrícula todavía figura pendiente de acreditación. Si ya abonaste, avisanos para verificarlo. Si aún no lo hiciste, utilizá el enlace que te proporcionamos. Estamos a disposición ante cualquier inconveniente.'),
 ('acreditado','Pagos y aranceles','Pago acreditado','✅ *Pago acreditado*
 Te informamos que el pago de tu matrícula RENACLI fue acreditado correctamente. Gracias por formar parte de nuestro registro. Desde la credencial podrás compartir la verificación de tu matrícula y solicitar calificaciones a tus clientes. ¡Mucho éxito!'),

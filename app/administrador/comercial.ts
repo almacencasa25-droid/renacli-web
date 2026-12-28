@@ -1,5 +1,5 @@
 import {dbEconomia} from "./economia"
-export const camposComerciales="procedencia_tramite,arancel_snapshot,descuento_snapshot,beneficio_snapshot,promocion_snapshot,concepto_snapshot,solicitud_vence_en"
+export const camposComerciales="procedencia_tramite,arancel_snapshot,descuento_snapshot,beneficio_snapshot,promocion_snapshot,concepto_snapshot,solicitud_vence_en,desvinculacion_vence_en,desvinculado_impago_en"
 export const leyendaBeneficios="El beneficio ENFRI.AR es exclusivo de primeras matriculaciones sobre el arancel regular. No es acumulable con promociones vigentes de RENACLI ni aplicable a renovaciones o ampliaciones."
 export async function calcularTransferencia(codigo:string,f:FormData,matriculadoId?:number){
  const {data:t,error}=await dbEconomia().from("renacli_valores_vigentes").select("importe,descuento,promocion_nombre,promocion_fin,beneficio_enfriar,solicitud_horas").eq("codigo",codigo).maybeSingle()
