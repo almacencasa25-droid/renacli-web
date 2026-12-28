@@ -86,7 +86,7 @@ export default function SolapasAdmin(){
       <div className="grid w-full grid-cols-2 gap-x-2 gap-y-3 px-1 pt-3 pb-2 sm:grid-cols-3 lg:grid-cols-5 lg:px-0 lg:pb-0 xl:grid-cols-[repeat(15,minmax(0,1fr))]">
         {secciones.map(solapa)}
       </div>
-      {alertas&&(alertas.avisos>0||alertas.demorados>0)&&<div role="status" className="my-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950"><span>{alertas.avisos>0&&`${alertas.avisos} transferencia(s) informada(s) para verificar. `}{alertas.demorados>0&&`${alertas.demorados} pago(s) pendiente(s) hace más de 24 horas. `}Revisión administrativa: no se suspenden automáticamente.</span><a href="/administrador/pagos" className="font-bold underline">Revisar pagos</a></div>}
+      {alertas&&(alertas.avisos>0||alertas.demorados>0)&&<div role="status" className="my-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950"><span>{alertas.avisos>0&&`${alertas.avisos} transferencia(s) informada(s) para verificar. `}{alertas.demorados>0&&`${alertas.demorados} pago(s) pendiente(s) con plazo vencido. `}Revisá los avisos y acreditaciones. Las nuevas altas provisorias sin registro de pago se desvinculan al vencer el plazo.</span><a href="/administrador/pagos" className="font-bold underline">Revisar pagos</a></div>}
       {errorAlertas&&<p role="status" className="py-1 text-xs text-slate-700">No se pudieron actualizar los pendientes. Los últimos valores visibles pueden estar desactualizados.</p>}
       </div>
     </div>
