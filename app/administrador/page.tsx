@@ -1700,7 +1700,7 @@ async function obtenerTodosMatriculados():
   return (data ?? []) as MatriculadoAdmin[]
 }
 
-type EstadoPagoPeriodo = {matriculado_id: number; matricula_snapshot: string; vencimiento_snapshot: string; estado: string; detalle: string | null}
+type EstadoPagoPeriodo = {matriculado_id: number; matricula_snapshot: string; vencimiento_snapshot: string; estado: string; detalle: string | null; canal_pago: string | null}
 const coloresPago: Record<string,{texto:string;fondo:string;color:string}> = {
   pagado_manual:{texto:"PAGADO · ADMINISTRACIÓN",fondo:"#dcfce7",color:"#166534"},
   aplicado:{texto:"PAGO ACREDITADO",fondo:"#dcfce7",color:"#166534"},
@@ -1740,13 +1740,16 @@ function EstadoPagoMatriculado({m,pago,error,q="",listado=""}:{m:MatriculadoAdmi
   const estilo=coloresPago[estado]||coloresPago.error
   const vence=m.fecha_vencimiento?.slice(0,10)||""
   const elegible=!error&&(!pago||pago.estado==="cancelado")&&!!m.numero_matricula&&!!vence&&vence>=fechaHoyArgentina()&&estadoEfectivo(m)!=="baja"
+  const habilitarPago=elegible&&m.estado==="vigente"
+  const destinoPago="/administrador/pagos/transferencias?matricula="+encodeURIComponent(m.numero_matricula||"")
   const renovado=!!m.fecha_emision&&!!m.fecha_ultima_acreditacion&&m.fecha_ultima_acreditacion.slice(0,10)>m.fecha_emision.slice(0,10)
   return <div style={{display:"flex",flexDirection:"column",alignItems:"flex-start",gap:6,minWidth:190,maxWidth:"100%"}}>
     <span style={{display:"inline-flex",padding:"6px 11px",borderRadius:8,fontSize:12,fontWeight:800,background:estilo.fondo,color:estilo.color}}>{estilo.texto}</span>
     {m.registro_provisorio?<span style={{fontSize:12,color:"#92400e",fontWeight:700}}>REGISTRO PROVISORIO · La vigencia comienza al acreditar.</span>:vence&&<span style={{fontSize:12,color:"#475569"}}>Período hasta {formatearFecha(vence)}</span>}
     {pago?.estado==="bonificado"&&pago.detalle&&<span style={{fontSize:12,color:"#475569",overflowWrap:"anywhere"}}>Motivo: {pago.detalle}</span>}
     {m.numero_matricula&&<a href={"/administrador/pendientes?id="+m.id} style={{fontWeight:700,color:"#0d5689",fontSize:13}}>Seguimiento de matriculación</a>}
-    {pago?.estado==="pendiente"&&<a href="/administrador/pagos" style={{fontWeight:700,color:"#0d5689",fontSize:13}}>Ver gestión de pagos</a>}
+    {habilitarPago&&<a href={destinoPago} style={{display:"inline-block",padding:"8px 12px",borderRadius:8,background:"#166534",color:"white",fontWeight:800,fontSize:13,textDecoration:"none"}}>Habilitar pago en la app</a>}
+    {pago?.estado==="pendiente"&&<a href={pago.canal_pago==="transferencia"?destinoPago:"/administrador/pagos?otro=1&matricula="+encodeURIComponent(m.numero_matricula||"")} style={{fontWeight:700,color:"#0d5689",fontSize:13}}>Ver pago de esta matrícula</a>}
     {elegible&&<details style={{width:"100%",maxWidth:320}}>
       <summary style={{cursor:"pointer",color:"#1d4ed8",fontWeight:700,fontSize:13}}>Bonificar {renovado?"renovación":"matriculación"}</summary>
       <form action={bonificarPeriodo} style={{display:"grid",gap:8,marginTop:8,padding:10,background:"#eff6ff",border:"1px solid #bfdbfe",borderRadius:8}}>
@@ -2217,7 +2220,7 @@ export default async function AdministradorPage({
     const porId=new Map(grupo.map(m=>[m.id,m]))
     let offset=0
     while(true){
-      const {data,error}=await supabaseConfig.from("renacli_ordenes_pago").select("matriculado_id,matricula_snapshot,vencimiento_snapshot,estado,detalle").in("matriculado_id",grupo.map(m=>m.id)).eq("tipo","regularizacion").order("creado_en",{ascending:false}).order("id",{ascending:false}).range(offset,offset+499)
+      const {data,error}=await supabaseConfig.from("renacli_ordenes_pago").select("matriculado_id,matricula_snapshot,vencimiento_snapshot,estado,detalle,canal_pago").in("matriculado_id",grupo.map(m=>m.id)).eq("tipo","regularizacion").order("creado_en",{ascending:false}).order("id",{ascending:false}).range(offset,offset+499)
       if(error){errorPagos=true;console.error("[RENACLI] Error leyendo estados de pago",error.code);break}
       for(const pago of (data||[]) as EstadoPagoPeriodo[]){
         const m=porId.get(pago.matriculado_id)

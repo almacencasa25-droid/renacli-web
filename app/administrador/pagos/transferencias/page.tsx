@@ -9,7 +9,7 @@ export const dynamic="force-dynamic"
 export const metadata={title:"Transferencias directas | RENACLI",robots:{index:false,follow:false}}
 const BASE="/administrador/pagos/transferencias"
 const UUID=/^[0-9a-f-]{36}$/i
-function volver(r:string):never{redirect(BASE+"?resultado="+encodeURIComponent(r))}
+function volver(r:string,matricula=""):never{redirect(BASE+"?resultado="+encodeURIComponent(r)+(/^RNC-\d{6}$/.test(matricula)?"&matricula="+encodeURIComponent(matricula):""))}
 async function guardarConfig(f:FormData){
  "use server"
  await authEconomia()
@@ -22,16 +22,16 @@ async function crear(f:FormData){
  "use server"
  await authEconomia()
  const matricula=String(f.get("matricula")||"").trim().toUpperCase()
- if(!/^RNC-\d{6}$/.test(matricula)||f.get("confirmar")!=="on")volver("datos")
+ if(!/^RNC-\d{6}$/.test(matricula)||f.get("confirmar")!=="on")volver("datos",matricula)
  const db=dbEconomia()
  const [{data:m,error:e},{data:cfg,error:ec}]=await Promise.all([db.from("matriculados").select("id,estado,numero_matricula,fecha_emision,fecha_vencimiento,fecha_ultima_acreditacion").eq("numero_matricula",matricula).maybeSingle(),db.from("renacli_transferencia_config").select("alias,titular").eq("id",1).maybeSingle()])
- if(e||ec||!m||m.estado!=="vigente"||!m.fecha_vencimiento||!cfg)volver("datos")
+ if(e||ec||!m||m.estado!=="vigente"||!m.fecha_vencimiento||!cfg)volver("datos",matricula)
  const codigo=m.fecha_emision&&m.fecha_ultima_acreditacion>m.fecha_emision?"renovacion":"alta"
  const calc=await calcularTransferencia(codigo,f,m.id)
- if(!calc)volver("datos")
+ if(!calc)volver("datos",matricula)
  const total=calc.total
  const {error}=await db.from("renacli_ordenes_pago").insert({tipo:"regularizacion",matriculado_id:m.id,matricula_snapshot:m.numero_matricula,vencimiento_snapshot:m.fecha_vencimiento,acreditacion_snapshot:m.fecha_ultima_acreditacion,importe:total,canal_pago:"transferencia",...calc.campos,...(calc.bonificado?{estado:"bonificado",aplicado_en:new Date().toISOString(),detalle:"Bonificación especial autorizada por Administración: "+(calc.campos.bonificacion_motivo||"Promoción vigente")}:{transferencia_token:randomUUID(),transferencia_alias:cfg.alias,transferencia_titular:cfg.titular})})
- volver(error?(error.code==="23505"?"duplicado":"error"):calc.bonificado?"bonificado":"creado")
+ volver(error?(error.code==="23505"?"duplicado":"error"):calc.bonificado?"bonificado":"creado",matricula)
 }
 async function cancelarVencida(f:FormData){
  "use server"
@@ -55,7 +55,9 @@ export default async function Page({searchParams}:{searchParams:Promise<{resulta
  const {resultado,matricula}=await searchParams
  const referencia=typeof matricula==="string"&&/^RNC-\d{6}$/.test(matricula)?matricula:""
  const db=dbEconomia()
- const [cfg,ords]=await Promise.all([db.from("renacli_transferencia_config").select("alias,titular").eq("id",1).maybeSingle(),db.from("renacli_ordenes_pago").select("id,matricula_snapshot,importe,estado,transferencia_token,transferencia_aviso_en,transferencia_referencia,transferencia_operacion,comprobante_numero,fecha_contable,creado_en,"+camposComerciales).eq("canal_pago","transferencia").order("creado_en",{ascending:false}).limit(500)])
+ let consulta=db.from("renacli_ordenes_pago").select("id,matricula_snapshot,importe,estado,transferencia_token,transferencia_aviso_en,transferencia_referencia,transferencia_operacion,comprobante_numero,fecha_contable,creado_en,"+camposComerciales).eq("canal_pago","transferencia")
+ if(referencia)consulta=consulta.eq("matricula_snapshot",referencia)
+ const [cfg,ords]=await Promise.all([db.from("renacli_transferencia_config").select("alias,titular").eq("id",1).maybeSingle(),consulta.order("creado_en",{ascending:false}).limit(500)])
  const mes=hoy().slice(0,7)+"-01"
  const [directos,derivados]=await Promise.all([null,"enfriar"].map(origen=>{
   let q=db.from("renacli_ordenes_pago").select("id",{count:"exact",head:true}).eq("concepto_snapshot","alta").in("estado",["pagado_manual","bonificado","pagado","aplicado"]).gte("comprobante_emitido_en",mes+"T00:00:00-03:00")
@@ -68,7 +70,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{resulta
  <form action={crear} className="space-y-3 rounded-xl border bg-white p-4"><h2 className="font-bold">Habilitar pago desde la aplicación</h2><label>Matrícula ya emitida<input name="matricula" defaultValue={referencia} placeholder="RNC-000000" required className={campo}/></label><p>El importe se toma de Valores. Se crea una sola solicitud, que aparecerá en la credencial del técnico si su teléfono está vinculado. No hace falta enviar otro enlace.</p><label className="block"><input name="enfriar" type="checkbox"/> Trámite gestionado a través de ENFRI.AR</label><p className="text-xs text-slate-600">{leyendaBeneficios}</p><details className="rounded-lg border bg-slate-50 p-3"><summary className="cursor-pointer font-semibold">Bonificación excepcional (solo alta)</summary><label className="block">Porcentaje (opcional)<input name="bonificacion" type="number" min="0.01" max="100" step=".01" className={campo}/></label><label className="block">Motivo interno<input name="motivo_bonificacion" maxLength={300} className={campo}/></label><label className="block"><input name="autorizar_bonificacion" type="checkbox"/> Autorizo reemplazar el descuento vigente por esta bonificación.</label></details><label className="block"><input name="confirmar" type="checkbox" required/> Confirmo que la matrícula tiene el pago pendiente.</label><button disabled={!cfg.data||!!cfg.error||!!ords.error} className={boton}>Habilitar pago</button></form>
  <OtroMedio><p className="text-sm">Link de pago Mercado Pago · conserva las notificaciones automáticas existentes.</p><a href={"/administrador/pagos?otro=1"+(referencia?"&matricula="+encodeURIComponent(referencia):"")} className="inline-block rounded-lg bg-blue-800 px-4 py-3 font-bold text-white">Gestionar link de pago</a></OtroMedio>
  <details className="rounded-xl border bg-white p-4"><summary className="cursor-pointer font-bold">Estadísticas del mes · primeras matriculaciones</summary>{directos.error||derivados.error?<p>No se pudieron consultar las estadísticas.</p>:<div className="mt-3 grid gap-2 sm:grid-cols-3"><p>RENACLI directo: <strong>{directos.count??0}</strong></p><p>ENFRI.AR: <strong>{derivados.count??0}</strong></p><p>Proporción ENFRI.AR: <strong>{(directos.count??0)+(derivados.count??0)>0?Math.round(100*(derivados.count??0)/((directos.count??0)+(derivados.count??0))):0}%</strong></p></div>}<p className="mt-2 text-xs text-slate-600">Solo constancias emitidas este mes con información comercial registrada. Incluye bonificaciones; no reclasifica operaciones históricas sin datos de procedencia.</p></details>
- <div className="flex flex-wrap justify-between gap-2"><h2 className="text-lg font-bold">Solicitudes de transferencia</h2><ActualizarPagos/></div>
+ <div className="flex flex-wrap justify-between gap-2"><h2 className="text-lg font-bold">Solicitudes de transferencia{referencia?" · "+referencia:""}</h2>{referencia&&<a href={BASE} className="text-sm font-bold text-blue-800 underline">Ver todas las matrículas</a>}<ActualizarPagos/></div>
  {(ords.data||[]).map(o=><article key={o.id} className="space-y-3 rounded-xl border bg-white p-4"><div className="flex flex-wrap justify-between gap-2"><strong>{o.matricula_snapshot} · {dinero(o.importe)}</strong><span className={"font-bold "+(o.estado==="pagado_manual"?"text-green-700":"text-amber-800")}>{o.estado==="pagado_manual"?"✓ Transferencia confirmada":o.estado==="pendiente"?(o.transferencia_aviso_en?"Aviso recibido · verificar cuenta":"Pendiente de transferencia"):o.estado}</span></div>
  {o.procedencia_tramite==="enfriar"&&<p className="text-sm font-bold text-teal-800">Gestión ENFRI.AR</p>}
  {o.arancel_snapshot!=null&&<p className="text-sm text-slate-700">Arancel {dinero(o.arancel_snapshot)} · {o.promocion_snapshot|| (o.beneficio_snapshot==="enfriar"?"Beneficio ENFRI.AR":o.beneficio_snapshot==="especial"?"Bonificación especial":"Arancel regular")} · {Number(o.descuento_snapshot)}% de descuento{o.solicitud_vence_en?" · Solicitud válida hasta "+new Date(o.solicitud_vence_en).toLocaleString("es-AR",{timeZone:"America/Argentina/Buenos_Aires"}):""}</p>}
