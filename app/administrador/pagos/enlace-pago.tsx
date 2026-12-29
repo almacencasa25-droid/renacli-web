@@ -30,7 +30,7 @@ export default function EnlacePago({ enlace, matricula, importe, titular, concep
     transferencia ? "*Ingresá al enlace para consultar los datos de la cuenta, realizar la transferencia desde tu banco o billetera y avisarnos cuando hayas abonado:*" : "*Realizá tu pago de forma segura a través de Mercado Pago:*",
     enlace,
     "",
-    ...(transferencia ? ["La acreditación se confirmará una vez verificado el ingreso en nuestra cuenta.", ""] : []),
+    ...(transferencia ? ["Si tu teléfono está vinculado, esta es la misma solicitud de pago que aparece en tu aplicación RENACLI. Si ya abonaste, no vuelvas a pagar.", "La acreditación se confirmará una vez verificado el ingreso en nuestra cuenta.", ""] : []),
     "Gracias por formar parte de RENACLI.",
     prueba?"RENACLI · demostración":"www.renacli.com.ar",
   ].join("\n")
@@ -57,7 +57,7 @@ export default function EnlacePago({ enlace, matricula, importe, titular, concep
   const copied = (kind: CopyKind) => status?.kind === kind && status.result === "copied"
   const style = (kind: CopyKind) => "inline-flex items-center gap-2 rounded-lg px-4 py-2 font-bold text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 " + (copied(kind) ? "bg-emerald-700 hover:bg-emerald-800" : kind === "message" ? "bg-teal-700 hover:bg-teal-800" : "bg-blue-900 hover:bg-blue-800")
 
-  return (
+  const contenido = (
     <div className="space-y-3">
       <label className="block text-sm font-semibold">
         Enlace para enviar al solicitante
@@ -68,6 +68,7 @@ export default function EnlacePago({ enlace, matricula, importe, titular, concep
         <textarea ref={preview} readOnly value={mensaje} rows={10} className="mt-1 w-full rounded border bg-slate-100 p-3 font-normal leading-relaxed" />
       </label>}
       <div className="flex flex-wrap items-center gap-3">
+        {transferencia && matricula && importe && !prueba && <a href={"https://wa.me/?text="+encodeURIComponent(mensaje)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center rounded-lg bg-green-700 px-4 py-2 font-bold text-white hover:bg-green-800">Abrir WhatsApp</a>}
         {matricula && importe && <button type="button" onClick={() => copiar("message")} className={style("message")}>
           {copied("message") ? "Mensaje copiado" : "Copiar mensaje de pago"}
         </button>}
@@ -79,4 +80,13 @@ export default function EnlacePago({ enlace, matricula, importe, titular, concep
       <p role="status" aria-live="polite" className="text-sm text-slate-600">{status?.result === "copied" ? "Listo para pegar en WhatsApp o correo." : status?.result === "manual" ? "Texto seleccionado. Presioná Ctrl+C o elegí Copiar." : ""}</p>
     </div>
   )
+  return transferencia ? (
+    <details className="rounded-lg border border-slate-300 bg-slate-50 p-3">
+      <summary className="cursor-pointer font-semibold text-slate-800">Compartir enlace por WhatsApp (opcional)</summary>
+      <div className="mt-3 space-y-3">
+        <p className="text-sm text-slate-600">Usalo únicamente si el técnico necesita el enlace. No genera otra solicitud de pago.</p>
+        {contenido}
+      </div>
+    </details>
+  ) : contenido
 }

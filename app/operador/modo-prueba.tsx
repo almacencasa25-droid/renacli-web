@@ -12,7 +12,7 @@ const urlFicha=(id:string)=>({id})
 const pagoCreado=(r:RegistroPrueba)=>desde(r,"enviar")
 const pagoAcreditado=(r:RegistroPrueba)=>desde(r,"aceptacion")
 const condiciones=(r:RegistroPrueba)=>desde(r,"bienvenida")
-function etapa(r:RegistroPrueba){if(r.suspendida)return "Suspendida";switch(r.paso){case "foto":return "Fotografía pendiente";case "disponibilidad":return "Consultar disponibilidad";case "clave":return "Generar clave";case "entrega":case "vincular":return "Vincular credencial";case "solicitud":return "Generar solicitud de pago";case "enviar":return "Enviar solicitud";case "pago":return "Pendiente de pago";case "aceptacion":return "Aceptación de condiciones";case "bienvenida":return "Enviar bienvenida";case "final":return "Finalizado";default:return "Datos pendientes"}}
+function etapa(r:RegistroPrueba){if(r.suspendida)return "Suspendida";switch(r.paso){case "foto":return "Fotografía pendiente";case "disponibilidad":return "Consultar disponibilidad";case "clave":return "Generar clave";case "entrega":case "vincular":return "Vincular credencial";case "solicitud":return "Generar solicitud de pago";case "enviar":case "pago":return "Pendiente de pago";case "aceptacion":return "Aceptación de condiciones";case "bienvenida":return "Enviar bienvenida";case "final":return "Finalizado";default:return "Datos pendientes"}}
 const valor=(f:FormData,k:string)=>String(f.get(k)||"").trim()
 const claves=["nombre","dni","telefono","email","domicilio","localidad","provincia"]
 const datosValidos=(d:Datos)=>/^[0-9]{7,8}$/.test(d.dni||"")&&(d.nombre||"").length>=3&&(d.telefono||"").length>=6&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email||"")&&(d.domicilio||"").length>=3&&(d.localidad||"").length>=2&&(d.provincia||"").length>=2
@@ -94,7 +94,7 @@ export default function ModoPrueba({owner,nombre,usuario,color,permisos,intentos
    else if(valor(f,"disponible")==="no")navegarA({pendientes:"1"})
    return
   }
-  if(accion==="solicitud"&&permisos.alta&&r.paso==="solicitud"){await guardar({...r,paso:"enviar",importe:"52500",enfriar:valor(f,"enfriar")==="si"},next);return}
+  if(accion==="solicitud"&&permisos.alta&&r.paso==="solicitud"){await guardar({...r,paso:"pago",importe:"52500",enfriar:valor(f,"enfriar")==="si"},next);return}
   if(accion==="envio"&&permisos.alta&&r.paso==="enviar"){await guardar({...r,paso:"pago"},next);return}
   if(accion==="acreditar"&&permisos.acreditar&&["enviar","pago"].includes(r.paso)){
    const op=valor(f,"operacion"),importe=Number(valor(f,"importe").replace(",",".")),fecha=valor(f,"fecha")
