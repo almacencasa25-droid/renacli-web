@@ -1748,7 +1748,7 @@ function EstadoPagoMatriculado({m,pago,error,q="",listado=""}:{m:MatriculadoAdmi
     {m.registro_provisorio?<span style={{fontSize:12,color:"#92400e",fontWeight:700}}>REGISTRO PROVISORIO · La vigencia comienza al acreditar.</span>:vence&&<span style={{fontSize:12,color:"#475569"}}>Período hasta {formatearFecha(vence)}</span>}
     {pago?.estado==="bonificado"&&pago.detalle&&<span style={{fontSize:12,color:"#475569",overflowWrap:"anywhere"}}>Motivo: {pago.detalle}</span>}
     {m.numero_matricula&&<a href={"/administrador/pendientes?id="+m.id} style={{fontWeight:700,color:"#0d5689",fontSize:13}}>Seguimiento de matriculación</a>}
-    {habilitarPago&&<a href={destinoPago} style={{display:"inline-block",padding:"8px 12px",borderRadius:8,background:"#166534",color:"white",fontWeight:800,fontSize:13,textDecoration:"none"}}>Habilitar pago en la app</a>}
+    {habilitarPago&&<a href={destinoPago} style={{display:"inline-block",padding:"8px 12px",borderRadius:8,background:"#166534",color:"white",fontWeight:800,fontSize:13,textDecoration:"none"}}>Generar enlace de pago</a>}
     {pago?.estado==="pendiente"&&<a href={pago.canal_pago==="transferencia"?destinoPago:"/administrador/pagos?otro=1&matricula="+encodeURIComponent(m.numero_matricula||"")} style={{fontWeight:700,color:"#0d5689",fontSize:13}}>Ver pago de esta matrícula</a>}
     {elegible&&<details style={{width:"100%",maxWidth:320}}>
       <summary style={{cursor:"pointer",color:"#1d4ed8",fontWeight:700,fontSize:13}}>Bonificar {renovado?"renovación":"matriculación"}</summary>
